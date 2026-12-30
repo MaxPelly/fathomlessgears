@@ -113,6 +113,10 @@ export class HLMActor extends Actor {
 			} else if (key == "system") {
 				//Generic system object
 				this._recalculateAttributes(value?.attributes);
+				//A live model casts to its stored source, which drops changes made in place
+				if (value instanceof foundry.abstract.DataModel) {
+					data[key] = value.toObject(false);
+				}
 			}
 		}
 		const result = await super.update(data, options);
@@ -146,9 +150,15 @@ export class HLMActor extends Actor {
 			typeof standard.base != "number"
 		)
 			return attrData;
-		standard.additions = standard.additions.filter(
-			(mod) => mod.type != "condition"
-		);
+		//Callers add AttributeElement instances, which the schema would cast to {}
+		standard.additions = standard.additions
+			.filter((mod) => mod.type != "condition")
+			.map((mod) => ({...mod}));
+		if (Array.isArray(attrData.values.bonus)) {
+			attrData.values.bonus = attrData.values.bonus.map((mod) => ({
+				...mod
+			}));
+		}
 		return this.calculateAttributeData(attrData);
 	}
 

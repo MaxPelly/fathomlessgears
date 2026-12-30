@@ -239,7 +239,6 @@ export class ItemsManager {
 
 		//Create new size item
 		const item = await Item.create(frame, {parent: this.actor});
-		this.actor.system.frame = item._id;
 		await this.actor.calculateBallastAsync();
 
 		//Resize token if needed
@@ -247,6 +246,8 @@ export class ItemsManager {
 			this.actor.updateDefaultTokenSize(2);
 		}
 
+		//Set after the ballast update: that rebuilds the actor from its saved data
+		this.actor.system.frame = item._id;
 		await this.actor.update({system: this.actor.system});
 		Hooks.callAll("frameUpdated", this.actor);
 	}
