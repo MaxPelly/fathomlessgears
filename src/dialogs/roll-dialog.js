@@ -189,7 +189,10 @@ export class RollDialog extends HLMApplication {
 		].filter((element) => Boolean(element.active));
 		if (this.focused) {
 			modifierStack.push(this.focused);
-			this.actor.removeFocused();
+			//Not awaited: failing or waiting on this must never delay or stop the roll
+			this.actor.removeFocused().catch((error) => {
+				console.error("Could not clear the Focused condition", error);
+			});
 		}
 		const rollParams = new RollParameters(
 			this.actor,

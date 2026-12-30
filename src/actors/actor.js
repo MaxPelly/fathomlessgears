@@ -17,7 +17,6 @@ import {ItemsManager} from "./items-manager.js";
 import {
 	//ATTRIBUTE_ONLY_CONDITIONS,
 	findConditionFromStatus,
-	findConditionEffect,
 	NUMBERED_CONDITIONS,
 	quickCreateCounter,
 	CONDITIONS
@@ -815,17 +814,12 @@ export class HLMActor extends Actor {
 		return result;
 	}
 
-	removeFocused() {
-		let tokens = this.getNonBallastTokens();
-		if (tokens && tokens.length > 0) {
-			let token = tokens[0];
-			const currentFocus = this.effects.find((effect) =>
-				effect.statuses.has(CONDITIONS.focused)
-			);
-			if (currentFocus) {
-				let effectId = findConditionEffect(CONDITIONS.focused);
-				token.toggleActiveEffect(effectId);
-			}
+	async removeFocused() {
+		const currentFocus = this.effects.find((effect) =>
+			effect.statuses.has(CONDITIONS.focused)
+		);
+		if (currentFocus) {
+			await this.toggleStatusEffect(CONDITIONS.focused, {active: false});
 		}
 	}
 
