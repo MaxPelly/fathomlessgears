@@ -1405,9 +1405,10 @@ changed and `prettier --check` for the JavaScript and CSS. Neither covers `item-
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
 an alpha, and wait for each drop or break to finish before the next):
 
-- Edit name, a resource, EL and a custom modifier (including ballast) on fisher and fish,
-  clear a box, reload: values persist and nothing else changes. Foundry's source leaves keys
-  missing from a partial update alone; this confirms it end to end.
+- Edit name, a resource, EL and a custom modifier (including ballast) on a fisher, and
+  name and a custom modifier on a fish (its sheet has no resources or EL). Clear a box,
+  reload: values persist and nothing else changes. Foundry's source leaves keys missing
+  from a partial update alone; this confirms it end to end.
 - Roll and drop an injury and a Touch result; move, heal, un-heal and delete them; reload.
   Repeat on a copy of a v12 world.
 - Roll while Focused (sheet and HUD; linked, unlinked, a fish with a ballast token): one
@@ -1417,6 +1418,7 @@ an alpha, and wait for each drop or break to finish before the next):
 - Drop a frame and an internal, and import from Gearwright, then reload. Import the same
   file twice on fisher and fish and check nothing doubles.
 - Open an item sheet from the sidebar and from a compendium; rename and reopen.
+- With a GM and a player connected, check that each sees the other's changes on an open sheet.
 - Unlinked tokens: edit a field on the sheet. On an unlinked fish, break an internal, then
   change something unrelated on its base actor and check that the token still follows it.
 
@@ -1432,7 +1434,17 @@ an alpha, and wait for each drop or break to finish before the next):
 - Actors built on an alpha may lack a saved grid or frame id. Importing over them can fail or
   double-count, so recreate them.
 - History items saved under an alpha load with `obtainedAt: null`. They do not show in the
-  table and cannot be deleted from the sheet, but their attribute modifiers stay on the actor.
+  table and cannot be deleted from the sheet. The alphas never saved their attribute
+  modifiers, so those are missing from the actor too.
+- Foundry's own re-render after any update still discards text being typed, for example in
+  the next field while the previous one is saving on a slow server. Fix 4 only holds back the
+  system's extra refresh.
+- Creating an actor logs `You must provide an _id for every object in the update data Array`.
+  `calculateBallast` updates the temporary actor, which has no id yet. It is harmless and
+  older than the migration.
+- On an unlinked token, breaking or adding an internal stores the affected attributes' totals
+  on the token. Those totals no longer follow later changes to the base actor.
+- `system.internals` gains the new ids on every import and is never pruned. Nothing reads it.
 - Item and actor window titles show raw keys such as `TYPES.Item.internal_pc: Name`, because
   `lang/en.json` has no `TYPES` labels (V1 showed only the name).
 - Pressing Enter in the item name field sends the same update twice.
@@ -1446,11 +1458,13 @@ an alpha, and wait for each drop or break to finish before the next):
 - Two-digit values are cut off in the EL and downtime inputs, which fitted before the
   migration, and in the attribute modifier inputs, which already clipped.
 
-**Two older bugs, found by reading the code and never reproduced**
+**Two older bugs, not fixed here**
 
-- An actor sheet opened straight after creation or a reload, or by a GM from a locked
-  compendium, may fail because `attributesWithConditions` is not set yet
-  (`actor-sheet.js`). For the first two, reopening after a few seconds should work.
-- The first import of `grids.json` into a world with no `grid_type_imported` compendium may
-  fail, because its label is looked up as `grid_type` while the item type is `grid`
-  (`file-utils.js`).
+- The actor sheet does not open by itself after "Create Actor", or in about the first two
+  seconds after a reload, because `attributesWithConditions` is not set yet
+  (`actor-sheet.js`). Reproduced with the real client code on both versions; opening the sheet
+  again works. By reading, a GM opening an actor from a locked compendium hits the same error
+  every time.
+- Not reproduced, found by reading: the first import of `grids.json` into a world with no
+  `grid_type_imported` compendium may fail, because its label is looked up as `grid_type`
+  while the item type is `grid` (`file-utils.js`).
