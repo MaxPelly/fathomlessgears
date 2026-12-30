@@ -13,6 +13,7 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 	static DEFAULT_OPTIONS = {
 		classes: ["fathomlessgears", "sheet", "actor", "themed", "theme-light"],
 		position: {width: 750, height: 650},
+		window: {resizable: true},
 		form: {submitOnChange: true},
 		dragDrop: [{dragSelector: ".item-list .item", dropSelector: null}],
 		actions: {
@@ -42,9 +43,13 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 
 	static PARTS = {
 		fisher: {
-			template: "systems/fathomlessgears/templates/fisher-sheet.html"
+			template: "systems/fathomlessgears/templates/fisher-sheet.html",
+			scrollable: [".tab.active .tab-content"]
 		},
-		fish: {template: "systems/fathomlessgears/templates/fish-sheet.html"}
+		fish: {
+			template: "systems/fathomlessgears/templates/fish-sheet.html",
+			scrollable: [".tab-content"]
+		}
 	};
 
 	editingHistory = false;
