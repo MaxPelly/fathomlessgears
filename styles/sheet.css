@@ -647,6 +647,9 @@
 			height: 17px;
 			min-width: 16px;
 			margin: 2px;
+			padding-left: 0;
+			padding-right: 0;
+			outline-offset: 0;
 			background-color: var(--color-bg-dialog);
 
 			&.wide {
