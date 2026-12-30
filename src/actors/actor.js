@@ -287,15 +287,7 @@ export class HLMActor extends Actor {
 				this.updatingConditions = false;
 
 				setTimeout(() => {
-					for (let app of Object.values(this.apps)) {
-						if (
-							!app.closing &&
-							(app._state === 1 || app._state === 2)
-						) {
-							//rendering or rendered
-							app.render();
-						}
-					}
+					Utils.rerenderOpenApps(this);
 				}, 100);
 				if (this.queueApply) {
 					this.queueApply = false;
