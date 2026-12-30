@@ -144,6 +144,9 @@ template.json body at all.
       **Risk:** turning a model on for existing data will clean out any fields not in its
       schema. Test against a copy of a real world first; add `static migrateData` shims
       for any renamed fields.
+      *Note (later): this risk did occur. `HLMHistoryModel` lacked `obtainedAt` and `healed`,
+      which were dropped (see the "Pre-live-test fixes" section at the end of
+      `dev-log.md`).*
 - [x] Decide for `development`, `maneuver`, `deep_word`, `background`: either leave
       schemaless (`{}` in `documentTypes`, data kept as-is), or write models. Recommended:
       leave schemaless in this migration, models as a follow-up.
@@ -282,6 +285,9 @@ General rules for every app:
 - `Utils.activateButtons(html)` (`utils.js:219`) → accept an HTMLElement.
 - Remove `<form>` roots from non-form templates (AppV2 supplies the form via `tag: "form"`
   where needed).
+  *Note (later): each template part must still render exactly one root element, and the
+  roots the old `<form>` sized need a height of their own (see the "Pre-live-test fixes"
+  section at the end of `dev-log.md`).*
 
 Order (small → large):
 
