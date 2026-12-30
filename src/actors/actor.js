@@ -107,43 +107,50 @@ export class HLMActor extends Actor {
 		for (const [key, value] of Object.entries(data)) {
 			if (key == "system.attributes") {
 				//All attributes
-				for (let [attrKey, attrData] of Object.entries(value)) {
-					let modifiers = attrData.values.standard.additions;
-					let filtered = modifiers.filter(
-						(mod) => mod.type != "condition"
-					);
-					attrData.values.standard.additions = filtered;
-					attrData = this.calculateAttributeData(attrData);
-					value[attrKey] = attrData;
-				}
-				data[key] = value;
-			} else if (key.indexOf("system.attributes") > -1 && value.values) {
+				this._recalculateAttributes(value);
+			} else if (key.indexOf("system.attributes") > -1) {
 				//One attribute
-				let modifiers = value.values.standard.additions;
-				let filtered = modifiers.filter(
-					(mod) => mod.type != "condition"
-				);
-				value.values.standard.additions = filtered;
-				const attrData = this.calculateAttributeData(value);
-				data[key] = attrData;
+				data[key] = this._recalculateAttribute(value);
 			} else if (key == "system") {
 				//Generic system object
-				let attrObject = value.attributes;
-				for (let [attrKey, attrData] of Object.entries(attrObject)) {
-					let modifiers = attrData.values.standard.additions;
-					let filtered = modifiers.filter(
-						(mod) => mod.type != "condition"
-					);
-					attrData.values.standard.additions = filtered;
-					attrData = this.calculateAttributeData(attrData);
-					attrObject[attrKey] = attrData;
-				}
-				value.attributes = attrObject;
-				data[key] = value;
+				this._recalculateAttributes(value?.attributes);
 			}
 		}
-		await super.update(data, options);
+		const result = await super.update(data, options);
 		await this.applyConditions();
+		return result;
+	}
+
+	//The two helpers below are not #private: update() can run from the base constructor
+	//(prepareDerivedData), before a subclass's private methods are installed.
+	/**
+	 * Recalculate every attribute in an object of attributes, in place
+	 * @param {object} attributes Attribute data keyed by attribute, may be missing
+	 */
+	_recalculateAttributes(attributes) {
+		if (!attributes || typeof attributes != "object") return;
+		for (const [attrKey, attrData] of Object.entries(attributes)) {
+			attributes[attrKey] = this._recalculateAttribute(attrData);
+		}
+	}
+
+	/**
+	 * Strip condition modifiers from one attribute and recalculate it. Partial data
+	 * (such as a sheet submission) is returned unchanged.
+	 * @param {object} attrData Data for one attribute
+	 * @returns The recalculated attribute, or the original value if it is incomplete
+	 */
+	_recalculateAttribute(attrData) {
+		const standard = attrData?.values?.standard;
+		if (
+			!Array.isArray(standard?.additions) ||
+			typeof standard.base != "number"
+		)
+			return attrData;
+		standard.additions = standard.additions.filter(
+			(mod) => mod.type != "condition"
+		);
+		return this.calculateAttributeData(attrData);
 	}
 
 	async transferEffects() {
