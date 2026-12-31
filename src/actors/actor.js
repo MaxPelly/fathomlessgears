@@ -496,7 +496,8 @@ export class HLMActor extends Actor {
 			this.system.attributes.ballast
 		);
 		this.system.attributes.ballast = ballast;
-		if (this.isOwner) {
+		//Foundry prepares a temporary actor with no id before creating the real one
+		if (this.isOwner && this.id) {
 			this.update({
 				"system.attributes.ballast": this.system.attributes.ballast
 			}).then(() => {

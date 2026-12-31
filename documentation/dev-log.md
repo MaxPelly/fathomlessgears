@@ -1412,6 +1412,21 @@ keeps in their own compendiums, so `deleteFileRecord` only touches the importer'
 `world.*_imported` compendiums. Checked by importing a real fish `.fsh` through both versions'
 data code. No fisher `.fsh` was available to test.
 
+**Added during live testing on v13**
+
+- **Errors when creating an actor** (`actor.js`, `actor-sheet.js`), older than the migration.
+  `calculateBallast` updated Foundry's temporary actor, which has no id, and the sheet read
+  `attributesWithConditions` before conditions were first applied, so it did not open after
+  "Create Actor", just after a reload, or from a locked compendium. The update is now skipped
+  without an id, and the sheet falls back to the saved attributes until its next refresh.
+  Rolls use the same fallback (`roll-handler.js`, `attack.js`).
+- **Custom ballast was shown twice** (`actor-sheet.js`), e.g. "5 + 4" for 1 + 4. The ballast
+  total includes the custom modifier because initiative reads it. The sheet now shows the
+  total without it, recalculated on a copy because the saved total lags behind an edit.
+- **The movement ruler ignored custom Speed** (`token-ruler.js`). It is now counted. Conditions
+  such as Slowed are still ignored.
+- **Tag tooltips used the deprecated `content` option** (`message-handler.js`), now `html`.
+
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
 an alpha, and wait for each drop or break to finish before the next):
 
@@ -1449,9 +1464,10 @@ an alpha, and wait for each drop or break to finish before the next):
 - Foundry's own re-render after any update still discards text being typed, for example in
   the next field while the previous one is saving on a slow server. Fix 4 only holds back the
   system's extra refresh.
-- Creating an actor logs `You must provide an _id for every object in the update data Array`.
-  `calculateBallast` updates the temporary actor, which has no id yet. It is harmless and
-  older than the migration.
+- If the sheet template loads slowly, the first render after creating an actor can miss its
+  refresh and show totals without conditions until the next change.
+- An actor opened from a locked compendium never shows condition modifiers, and Foundry logs
+  that it may not update documents there.
 - On an unlinked token, breaking or adding an internal stores the affected attributes' totals
   on the token. Those totals no longer follow later changes to the base actor.
 - `system.internals` gains the new ids on every import and is never pruned. Nothing reads it.
@@ -1474,13 +1490,8 @@ an alpha, and wait for each drop or break to finish before the next):
 - Two-digit values are cut off in the EL and downtime inputs, which fitted before the
   migration, and in the attribute modifier inputs, which already clipped.
 
-**Two older bugs, not fixed here**
+**Older bug, not fixed here**
 
-- The actor sheet does not open by itself after "Create Actor", or in about the first two
-  seconds after a reload, because `attributesWithConditions` is not set yet
-  (`actor-sheet.js`). Reproduced with the real client code on both versions; opening the sheet
-  again works. By reading, a GM opening an actor from a locked compendium hits the same error
-  every time.
 - Not reproduced, found by reading: the first import of `grids.json` into a world with no
   `grid_type_imported` compendium may fail, because its label is looked up as `grid_type`
   while the item type is `grid` (`file-utils.js`).

@@ -111,12 +111,22 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		//Split attribute types
 		context.rolled = {};
 		context.flat = {};
-		for (const [key, value] of Object.entries(
-			context.actor.attributesWithConditions
-		)) {
+		//Not set until conditions are first applied, e.g. just after creation or a reload.
+		//The sheet refreshes once they are.
+		const attributes =
+			context.actor.attributesWithConditions ??
+			context.actor.toObject().system.attributes;
+		for (const [key, value] of Object.entries(attributes)) {
 			value.label = Utils.getLocalisedAttributeLabel(key);
 			if (key == "ballast") {
-				context.ballast = value;
+				//Unlike other attributes, the ballast total includes the custom modifier
+				//(initiative reads it), and the sheet shows that separately. Recalculated
+				//on a copy because the saved total lags behind an edit.
+				const ballast = context.actor.calculateBallastData(
+					foundry.utils.deepClone(value)
+				);
+				ballast.total -= ballast.values.custom || 0;
+				context.ballast = ballast;
 			} else {
 				Utils.isRollableAttribute(key)
 					? (context.rolled[key] = value)
