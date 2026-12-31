@@ -4,7 +4,13 @@ Tracks implementation progress against `foundry-v13-v14-migration-plan.md`. Entr
 added as work lands, grouped by the plan's chunks (see plan §11 "Suggested implementation
 order").
 
-**Testing note:** this environment has no Foundry install. `npm`/`npx`/`node_modules`
+**Status (2.0.0-beta2):** released on 2026-12-31 with `token-action-hud-FG` 2.0.0-beta1. All the live
+tests pass on v13, except history items from a v12 world, which could not be tested, and the grid
+HUD pin key fix, which came after them. v14 has only run in a browser test page. The notes below are a record of each stage, so earlier ones describe
+what was true then.
+
+**Testing note** (from the start of the migration): this environment has no Foundry install.
+`npm`/`npx`/`node_modules`
 **are now available** (as of the "npm now available" session below) - `npm install`,
 `npm run lint`, and `npm run pull-packs`/`push-packs` all work. Verification is therefore
 now: `eslint`/`prettier` (real, not simulated), full-tree syntax validation, JSON
@@ -1457,8 +1463,12 @@ data code. No fisher `.fsh` was available to test.
   flag, ballast tokens placed off the right of the map, and a typo in the siltstalker size lookup.
 - The minimum Status Icon Counters version is 3.0.4. 3.0.2 is for v12 and throws on v13.
 
-**Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
-an alpha):
+**Token Action HUD:** `token-action-hud-FG` needed no code change for core 2.1.2. Its menus and
+buttons were run with the real core on v13 and v14 in the test page, and it works in the live v13
+world. A false "requires core 2.0" error after updating came from cached files.
+
+**Live tests.** These pass on v13 except the v12 world, and still need a live client on v14 (use
+newly created actors, not ones built on an alpha):
 
 - Edit name, a resource, EL and a custom modifier (including ballast) on a fisher, and
   name and a custom modifier on a fish (its sheet has no resources or EL). Clear a box,
