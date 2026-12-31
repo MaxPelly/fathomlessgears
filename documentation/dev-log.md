@@ -1450,7 +1450,9 @@ data code. No fisher `.fsh` was available to test.
   the cards, `TYPES` labels for window titles, and cards that can be dragged out. An actor's own
   item dropped back on its sheet or token is ignored.
 - **Grid HUD:** follows the sidebar when it opens or closes, closes at once, and closes if the
-  grid is removed while pinned.
+  grid is removed while pinned. The pin key does nothing for an actor with no grid; it used to
+  pin an empty HUD, which hid every later one. If the HUD was cleared while the pointer stayed
+  put (e.g. after moving a token), the key shows it again.
 - **Smaller:** a missing old frame, a condition with no counter (`NaN`), a grid saved without its
   flag, ballast tokens placed off the right of the map, and a typo in the siltstalker size lookup.
 - The minimum Status Icon Counters version is 3.0.4. 3.0.2 is for v12 and throws on v13.

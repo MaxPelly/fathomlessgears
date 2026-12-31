@@ -6,6 +6,9 @@
 > [!IMPORTANT]
 > **This system's Foundry v13/v14 compatibility update - including this readme - was implemented by an AI coding agent (Claude Code), not a human contributor.** Changes were reviewed against Foundry's source and API documentation. Please test carefully before relying on it, and report anything unexpected via [Issues](https://github.com/MaxPelly/fathomlessgears/issues). The [Token Action HUD FG](https://github.com/MaxPelly/fvtt-token-action-hud-FG) module bundled with this system underwent the same kind of AI-assisted migration at the same time.
 
+> [!TIP]
+> If something looks broken or unchanged right after an update, your browser is probably running cached files. Open the developer tools (F12), tick **Disable cache** on the **Network** tab, and reload with the tools still open.
+
 An in-development Foundry system for Fathomless Gears.
 
 Meant for use with Gearwright for character building.

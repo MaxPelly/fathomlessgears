@@ -68,17 +68,24 @@ export class GridHoverHUD extends HLMApplication {
 	}
 
 	/**
+	 * Whether an actor has a grid that this user may see
+	 */
+	canShowGrid(actor) {
+		return (
+			actor?.getFlag("fathomlessgears", "interactiveGrid") &&
+			actor.testUserPermission(
+				game.user,
+				CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
+			)
+		);
+	}
+
+	/**
 	 * check requirements then show grid
 	 */
 	checkShowGridRequirements(actor) {
-		setTimeout(function () {
-			if (
-				actor.getFlag("fathomlessgears", "interactiveGrid") &&
-				actor.testUserPermission(
-					game.user,
-					CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
-				)
-			) {
+		setTimeout(() => {
+			if (this.canShowGrid(actor)) {
 				game.gridHover.assignActor(actor);
 			} else {
 				if (!this.lock) {
@@ -148,14 +155,19 @@ export class GridHoverHUD extends HLMApplication {
 				this.clear();
 			}
 		} else {
+			//Pinning with no grid on show would hide every later one until unpinned
+			const actor = this.hovering
+				? this.hoveredToken.actor
+				: this.hoveredSidebarActor;
+			if (!this.canShowGrid(actor)) return;
 			if (this.hovering) {
 				this.lock = true;
-				if (!showOnHover) {
+				if (!showOnHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredToken.actor);
 				}
 			} else if (this.hoveringSidebar) {
 				this.lock = true;
-				if (!showOnSidebarHover) {
+				if (!showOnSidebarHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredSidebarActor);
 				}
 			}
