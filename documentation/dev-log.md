@@ -1402,6 +1402,16 @@ changed and `prettier --check` for the JavaScript and CSS. Neither covers `item-
    one- and two-digit values, focused and unfocused, against V1 screenshots. Two digits fit
    a 16 px box exactly.
 
+**Added after the final review: `.fsh` imports lost item data** (`item.js`, `fsh-manager.js`).
+The importer builds items from class instances (`Attack`, `InternalTag`, `GridPoint`,
+`FileRecord`), which Foundry's schemas turn into empty objects on v13 and v14, the same cause
+as fix 5. Imported internals lost their attack, tags and grid spaces, and items lost the record
+of their source file. `createHLMItemData` now reduces the data to plain objects. Because
+the source record is now saved, "remove" and "overwrite" would also have deleted copies a user
+keeps in their own compendiums, so `deleteFileRecord` only touches the importer's
+`world.*_imported` compendiums. Checked by importing a real fish `.fsh` through both versions'
+data code. No fisher `.fsh` was available to test.
+
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
 an alpha, and wait for each drop or break to finish before the next):
 
@@ -1448,6 +1458,12 @@ an alpha, and wait for each drop or break to finish before the next):
 - Item and actor window titles show raw keys such as `TYPES.Item.internal_pc: Name`, because
   `lang/en.json` has no `TYPES` labels (V1 showed only the name).
 - Pressing Enter in the item name field sends the same update twice.
+- Items imported from a `.fsh` on an alpha are damaged and are not repaired. Importing again
+  leaves both copies, and lookups can find the damaged one. Delete the imported world
+  compendiums first.
+- Overwriting a file in the .FSH Manager drops every file after it from the list
+  (`splice(index)` in `fsh-manager.js`). The items stay, but that file can no longer be removed
+  there, and loading it again creates duplicates without a warning.
 
 **Older problems, cosmetic or never fixed**
 

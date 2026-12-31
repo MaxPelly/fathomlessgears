@@ -317,10 +317,13 @@ export class HLMItem extends Item {
  * @param {FileRecord} source The file source of this item
  */
 export function createHLMItemData(itemName, record, data, source) {
+	const system = createHLMItemSystem(itemName, record.type, data, source);
 	const itemData = {
 		name: record.name,
 		type: record.type,
-		system: createHLMItemSystem(itemName, record.type, data, source)
+		//Foundry's schemas empty class instances (Attack, InternalTag, GridPoint,
+		//FileRecord), so reduce them to plain objects
+		system: JSON.parse(JSON.stringify(system))
 	};
 	return itemData;
 }
