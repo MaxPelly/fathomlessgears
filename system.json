@@ -156,7 +156,7 @@
 				"manifest": "https://github.com/MaxPelly/fvtt-token-action-hud-FG/releases/latest/download/module.json",
 				"compatibility": {
 					"minimum": "2.0.0-alpha1",
-					"verified": "2.0.0-alpha1"
+					"verified": "2.0.0-beta1"
 				}
 			},
 			{
@@ -164,7 +164,7 @@
 				"type": "module",
 				"compatibility": {
 					"minimum": "2.1.0",
-					"verified": "2.1.1"
+					"verified": "2.1.2"
 				}
 			},
 			{
@@ -179,7 +179,7 @@
 				"id": "statuscounter",
 				"type": "module",
 				"compatibility": {
-					"minimum": "3.0.3",
+					"minimum": "3.0.4",
 					"verified": "3.1.2"
 				}
 			}

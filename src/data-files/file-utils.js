@@ -1,5 +1,4 @@
 import {ITEM_TYPES} from "../constants.js";
-import {Utils} from "../utilities/utils.js";
 
 export class FileRecord {
 	filename;
@@ -67,7 +66,7 @@ async function retrieveOrCreateCompendium(compendiumName) {
 			await foundry.documents.collections.CompendiumCollection.createCompendium(
 				{
 					name: compendiumName,
-					label: Utils.getLocalisedItemType(compendiumName),
+					label: game.i18n.localize(`ITEMTYPE.${compendiumName}`),
 					system: "fathomlessgears",
 					type: "Item"
 				}

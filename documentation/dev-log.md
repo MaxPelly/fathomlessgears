@@ -1423,8 +1423,8 @@ data code. No fisher `.fsh` was available to test.
 - **Custom ballast was shown twice** (`actor-sheet.js`), e.g. "5 + 4" for 1 + 4. The ballast
   total includes the custom modifier because initiative reads it. The sheet now shows the
   total without it, recalculated on a copy because the saved total lags behind an edit.
-- **The movement ruler ignored custom Speed** (`token-ruler.js`). It is now counted. Conditions
-  such as Slowed are still ignored.
+- **The movement ruler ignored custom Speed** (`token-ruler.js`). It now counts that and
+  conditions such as Slowed.
 - **Importing or dropping a grid requested its JSON as an image** (`actor.js`), older than the
   migration. The grid and its `interactiveGrid` flag were saved in two updates, and a sheet
   drawn between them used `system.grid` as the image path, causing a 404. They are now one
@@ -1436,8 +1436,27 @@ data code. No fisher `.fsh` was available to test.
   unstyled, and the right-hand positions use the sidebar's real edge.
 - **Tag tooltips used the deprecated `content` option** (`message-handler.js`), now `html`.
 
+**Older problems fixed after v13 live testing**
+
+- **Quick drops and breaks lost modifiers** (`items-manager.js`). Each change edits the actor and
+  then saves it, so overlapping ones overwrote each other. They now run one at a time
+  (`queueChange`).
+- **Importing again** keeps the repair kits, core and marbles already spent, unless "Refill" is
+  ticked in the import window (`gearwright-actor.js`, `uploader.js`).
+- **Initiative** counts custom Speed when breaking ties.
+- **.FSH Manager:** overwriting a file no longer drops the files after it from the list, and the
+  first `grids.json` import gets a compendium label.
+- **Sheet:** readable header and card titles, room for two-digit values, "Create manually" above
+  the cards, `TYPES` labels for window titles, and cards that can be dragged out. An actor's own
+  item dropped back on its sheet or token is ignored.
+- **Grid HUD:** follows the sidebar when it opens or closes, closes at once, and closes if the
+  grid is removed while pinned.
+- **Smaller:** a missing old frame, a condition with no counter (`NaN`), a grid saved without its
+  flag, ballast tokens placed off the right of the map, and a typo in the siltstalker size lookup.
+- The minimum Status Icon Counters version is 3.0.4. 3.0.2 is for v12 and throws on v13.
+
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
-an alpha, and wait for each drop or break to finish before the next):
+an alpha):
 
 - Edit name, a resource, EL and a custom modifier (including ballast) on a fisher, and
   name and a custom modifier on a fish (its sheet has no resources or EL). Clear a box,
@@ -1461,10 +1480,6 @@ an alpha, and wait for each drop or break to finish before the next):
 - A value changed by a hand-made Active Effect is saved into the actor again on each later
   drop. The system's own statuses define no changes, so this needs a custom effect, a macro
   or a module.
-- Two drops or breaks within about one server round trip can lose or double a modifier.
-- Importing again refills repair and core. Marbles are kept, unless they are at 0, in which
-  case they are refilled too.
-- `applyFrame` throws if `system.frame` names an item that no longer exists.
 - Actors built on an alpha may lack a saved grid or frame id. Importing over them can fail or
   double-count, so recreate them.
 - History items saved under an alpha load with `obtainedAt: null`. They do not show in the
@@ -1477,33 +1492,14 @@ an alpha, and wait for each drop or break to finish before the next):
   refresh and show totals without conditions until the next change.
 - An actor opened from a locked compendium never shows condition modifiers, and Foundry logs
   that it may not update documents there.
-- The same 404 can still occur for an actor whose grid was saved without its flag, or if the
-  grid is saved while the sheet's template is first loading.
-- Dropping a fish's grid while its grid HUD is pinned throws in `grid-hover.js`.
 - On an unlinked token, breaking or adding an internal stores the affected attributes' totals
   on the token. Those totals no longer follow later changes to the base actor.
 - `system.internals` gains the new ids on every import and is never pruned. Nothing reads it.
-- Item and actor window titles show raw keys such as `TYPES.Item.internal_pc: Name`, because
-  `lang/en.json` has no `TYPES` labels (V1 showed only the name).
 - Pressing Enter in the item name field sends the same update twice.
 - Items imported from a `.fsh` on an alpha are damaged and are not repaired. Importing again
   leaves both copies, and lookups can find the damaged one. Delete the imported world
   compendiums first.
-- Overwriting a file in the .FSH Manager drops every file after it from the list
-  (`splice(index)` in `fsh-manager.js`). The items stay, but that file can no longer be removed
-  there, and loading it again creates duplicates without a warning.
 
 **Older problems, cosmetic or never fixed**
 
-- "EL", the import button text and fisher card titles are dark on a dark background.
-- Cards can cover "Create manually" on an uninitialised fish that already has items.
-- Items cannot be dragged out of the sheet: `.item-list .item` matches nothing.
 - The sidebar does not scroll in a short window (as in V1).
-- Two-digit values are cut off in the EL and downtime inputs, which fitted before the
-  migration, and in the attribute modifier inputs, which already clipped.
-
-**Older bug, not fixed here**
-
-- Not reproduced, found by reading: the first import of `grids.json` into a world with no
-  `grid_type_imported` compendium may fail, because its label is looked up as `grid_type`
-  while the item type is `grid` (`file-utils.js`).

@@ -15,7 +15,6 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		position: {width: 750, height: 650},
 		window: {resizable: true},
 		form: {submitOnChange: true},
-		dragDrop: [{dragSelector: ".item-list .item", dropSelector: null}],
 		actions: {
 			roll: HLMActorSheet.#onRoll,
 			breakInternal: HLMActorSheet.#onBreakInternal,
@@ -190,6 +189,10 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 			context.interactiveGrid = true;
 			context.grid = this.actor.grid;
 		}
+		//A grid saved without its flag is JSON, not an image path
+		context.gridImage = Utils.isJsonString(this.actor.system.grid)
+			? this.actor.system.schema.getField("grid").initial
+			: this.actor.system.grid;
 		return context;
 	}
 
@@ -343,6 +346,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		if (!this.testOwnership()) {
 			return null;
 		}
+		//Dropping one of this actor's own items back on it would duplicate it
+		if (item.parent === this.actor) return null;
 		if (this.actor.itemsManager.canDropItem(item)) {
 			this.actor.itemsManager.receiveDrop(item, event);
 		} else {
@@ -460,7 +465,13 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		if (!this.testOwnership()) {
 			return false;
 		}
-		new FileUploader(this, {importNameOption: true});
+		new FileUploader(this, {
+			importNameOption: true,
+			//A first import always starts full
+			refillOption:
+				this.actor.type == ACTOR_TYPES.fisher &&
+				this.actor.getFlag("fathomlessgears", "initialised")
+		});
 	}
 
 	async onFileLoaded(fileData, _fileName, options) {
@@ -471,7 +482,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		populateActorFromGearwright(
 			this.actor,
 			preparedData,
-			options?.importNameFlag
+			options?.importNameFlag,
+			options?.refillFlag
 		).then(() => {
 			this.loading = false;
 			//Small delay to allow for the sheet to load post updates

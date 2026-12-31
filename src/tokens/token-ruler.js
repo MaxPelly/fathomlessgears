@@ -6,7 +6,7 @@ const SPEED_COLOR = {
 
 /**
  * Colours the token movement ruler by how a waypoint's movement cost compares to the
- * token actor's speed, including its custom modifier: at or under 1x speed is blue, up
+ * token actor's speed, including conditions and its custom modifier: at or under 1x speed is blue, up
  * to 2x is green, and anything beyond that is red. Replaces the old Elevation Ruler
  * integration (that module has no v14 release and dropped the speed-highlighting API this
  * system used to configure).
@@ -26,7 +26,11 @@ export class HLMTokenRuler extends foundry.canvas.placeables.tokens.TokenRuler {
 	}
 
 	_speedColor(waypoint) {
-		const speedData = this.token.actor?.system?.attributes?.speed;
+		//Conditions such as Slowed are only in attributesWithConditions
+		const actor = this.token.actor;
+		const speedData = (
+			actor?.attributesWithConditions ?? actor?.system?.attributes
+		)?.speed;
 		//The total leaves out the custom modifier set on the sheet
 		const speed = Math.max(
 			0,

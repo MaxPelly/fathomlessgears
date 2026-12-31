@@ -222,7 +222,7 @@ export class FshManager extends HLMApplication {
 					record.filename === args.fileId.filename &&
 					record.version === args.fileId.version
 				) {
-					args.fshManager.dataFiles.splice(index);
+					args.fshManager.dataFiles.splice(index, 1);
 					break;
 				}
 				index += 1;

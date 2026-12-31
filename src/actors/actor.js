@@ -314,9 +314,11 @@ export class HLMActor extends Actor {
 
 	async applySingleActiveEffect(activeEffect) {
 		if (this.queuedEffects.includes(activeEffect.name)) return;
-		const counterValue = activeEffect.getCounterValue()
-			? activeEffect.getCounterValue()
-			: await this.getPairedTokenValue(activeEffect);
+		//A condition added without a counter counts as 1
+		const counterValue =
+			activeEffect.getCounterValue() ??
+			(await this.getPairedTokenValue(activeEffect)) ??
+			1;
 
 		const effectValue = Math.max(Math.min(counterValue, 3), -3);
 
@@ -636,8 +638,10 @@ export class HLMActor extends Actor {
 	 */
 	async applyInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager.applyInternal(args.internal);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager.applyInternal(args.internal);
+			});
 		}
 	}
 
@@ -648,8 +652,10 @@ export class HLMActor extends Actor {
 	 */
 	async removeInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager._removeItem(args.uuid);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager._removeItem(args.uuid);
+			});
 		}
 	}
 

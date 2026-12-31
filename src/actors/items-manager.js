@@ -67,38 +67,57 @@ export class ItemsManager {
 	}
 
 	/**
+	 * Run a change after any earlier ones on this actor have finished. Each one edits the
+	 * actor and then saves it, so two at once would overwrite each other. The queue is on the
+	 * actor because this manager is replaced whenever the actor's data is prepared.
+	 * @param {Function} change The change to run
+	 * @returns {Promise} Resolves with the result of the change
+	 */
+	queueChange(change) {
+		const result = (this.actor.changeQueue ?? Promise.resolve()).then(
+			change
+		);
+		this.actor.changeQueue = result.catch(() => {});
+		return result;
+	}
+
+	/**
 	 * Directs a new item to the correct process on adding the item to the actor
 	 * @param {Item} item The item to apply
 	 */
 	receiveDrop(item, context) {
+		return this.queueChange(() => this._processDrop(item, context));
+	}
+
+	async _processDrop(item, context) {
 		switch (item.type) {
 			case ITEM_TYPES.size:
-				this.applySize(item);
+				await this.applySize(item);
 				break;
 			case ITEM_TYPES.frame_pc:
-				this.applyFrame(item);
+				await this.applyFrame(item);
 				break;
 			case ITEM_TYPES.internal_pc:
 			case ITEM_TYPES.internal_npc:
-				this.onInternalDrop(item);
+				await this.onInternalDrop(item);
 				break;
 			case ITEM_TYPES.development:
-				this.applyDevelopment(item);
+				await this.applyDevelopment(item);
 				break;
 			case ITEM_TYPES.maneuver:
-				this.applyManeuver(item);
+				await this.applyManeuver(item);
 				break;
 			case ITEM_TYPES.deep_word:
-				this.applyDeepWord(item);
+				await this.applyDeepWord(item);
 				break;
 			case ITEM_TYPES.background:
-				this.applyBackground(item);
+				await this.applyBackground(item);
 				break;
 			case ITEM_TYPES.condition:
-				this.dropCondition(item, context);
+				await this.dropCondition(item, context);
 				break;
 			case ITEM_TYPES.history_event:
-				this.dropHistory(item, context);
+				await this.dropHistory(item, context);
 				break;
 		}
 	}
@@ -223,15 +242,18 @@ export class ItemsManager {
 		//Remove existing size item
 		if (this.actor.system.frame) {
 			const oldFrame = this.actor.items.get(this.actor.system.frame);
-			this.actor.modifyResourceValue(
-				"repair",
-				-oldFrame.system.repair_kits
-			);
-			this.actor.modifyResourceValue(
-				"core",
-				-oldFrame.system.core_integrity
-			);
-			oldFrame?.delete();
+			//The recorded frame may no longer exist
+			if (oldFrame) {
+				this.actor.modifyResourceValue(
+					"repair",
+					-oldFrame.system.repair_kits
+				);
+				this.actor.modifyResourceValue(
+					"core",
+					-oldFrame.system.core_integrity
+				);
+				oldFrame.delete();
+			}
 		}
 		this.actor.modifyResourceValue("repair", frame.system.repair_kits);
 		this.actor.modifyResourceValue("core", frame.system.core_integrity);
@@ -263,7 +285,7 @@ export class ItemsManager {
 				{actor: this.actor, internal: internal}
 			);
 		} else {
-			this.applyInternal(internal);
+			await this.applyInternal(internal);
 		}
 	}
 
@@ -330,6 +352,10 @@ export class ItemsManager {
 	 * @param {string} uuid The UUID of the internal to break
 	 */
 	async toggleInternalBroken(uuid) {
+		return this.queueChange(() => this._toggleInternalBroken(uuid));
+	}
+
+	async _toggleInternalBroken(uuid) {
 		const internal = this.actor.items.get(uuid);
 		await internal.toggleBroken();
 
@@ -507,7 +533,7 @@ export class ItemsManager {
 
 	async applyBackground(background) {
 		if (this.actor.type == ACTOR_TYPES.fisher) {
-			this.applyBackgroundSystem(background.system);
+			await this.applyBackgroundSystem(background.system);
 		}
 	}
 

@@ -36,7 +36,7 @@ matrix was already tracking.
 | Package | v13 | v14 | Manifest entry |
 |---|---|---|---|
 | token-action-hud-core | 2.1.x (min 13.351) | 2.1.x | `minimum: "2.1.0"`, `verified: "2.1.1"` |
-| statuscounter | 3.0.3 / 3.0.4 | 3.1.x (min 14.359) | `minimum: "3.0.3"`, `verified: "3.1.2"`, **no `maximum`** |
+| statuscounter | 3.0.3 / 3.0.4 | 3.1.x (min 14.359) | `minimum: "3.0.4"`, `verified: "3.1.2"`, **no `maximum`** |
 | socketlib | 1.1.3+ | 1.1.4 | `minimum: "1.1.3"`, `verified: "1.1.4"` |
 | token-action-hud-FG | new release (see §9) | same | `minimum: <new version>` |
 | elevationruler | — | — | **remove integration** (see §6) |
