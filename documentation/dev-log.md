@@ -1429,6 +1429,11 @@ data code. No fisher `.fsh` was available to test.
   migration. The grid and its `interactiveGrid` flag were saved in two updates, and a sheet
   drawn between them used `system.grid` as the image path, causing a 404. They are now one
   update.
+- **The grid HUD ignored its position setting** (`grid-hover.js`, `canvas.css`,
+  `grid-hover-template.html`), caused by the migration. ApplicationV2 adds a wrapper, which had
+  the same id and class as the template's own element. The wrapper sat in the top left corner
+  and the HUD was placed relative to it, half off screen by default. The wrapper is now
+  unstyled, and the right-hand positions use the sidebar's real edge.
 - **Tag tooltips used the deprecated `content` option** (`message-handler.js`), now `html`.
 
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on

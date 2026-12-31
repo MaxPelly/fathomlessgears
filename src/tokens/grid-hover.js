@@ -7,8 +7,9 @@ import {HLMApplication} from "../sheets/application.js";
  */
 export class GridHoverHUD extends HLMApplication {
 	static DEFAULT_OPTIONS = {
+		//The template's own element carries the styling and position classes, so this
+		//wrapper has none: a positioned wrapper would hold it in the top left corner
 		id: "grid-hover-hud",
-		classes: ["grid-hover-hud", "popout"],
 		window: {
 			frame: false,
 			positioned: false,
@@ -89,6 +90,14 @@ export class GridHoverHUD extends HLMApplication {
 
 	_onRender(context, options) {
 		super._onRender(context, options);
+		//Sit beside the sidebar whether it is expanded, collapsed or scaled
+		const sidebar = document.getElementById("sidebar");
+		if (sidebar) {
+			const offset =
+				document.documentElement.clientWidth -
+				sidebar.getBoundingClientRect().left;
+			this.element.style.setProperty("--sidebar-offset", `${offset}px`);
+		}
 		this.actor?.grid.activateListeners(this.element);
 	}
 

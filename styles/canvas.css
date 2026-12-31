@@ -4,6 +4,7 @@
 	position: absolute;
 	width: 480px;
 	height: 400px;
+	color: var(--color-text-dark-1);
 	background-color: #ffffff90;
 
 	&.dark {
@@ -30,7 +31,7 @@
 	}
 	&.bottom-right {
 		bottom: 100px;
-		right: var(--sidebar-width);
+		right: var(--sidebar-offset, var(--sidebar-width));
 
 		& .lock-prompt-text {
 			text-align: left;
@@ -46,7 +47,7 @@
 	}
 	&.top-right {
 		top: 0;
-		right: var(--sidebar-width);
+		right: var(--sidebar-offset, var(--sidebar-width));
 
 		& .lock-prompt-text {
 			text-align: left;
