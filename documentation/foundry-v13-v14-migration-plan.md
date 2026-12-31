@@ -36,7 +36,7 @@ matrix was already tracking.
 | Package | v13 | v14 | Manifest entry |
 |---|---|---|---|
 | token-action-hud-core | 2.1.x (min 13.351) | 2.1.x | `minimum: "2.1.0"`, `verified: "2.1.1"` |
-| statuscounter | 3.0.3 / 3.0.4 | 3.1.x (min 14.359) | `minimum: "3.0.3"`, `verified: "3.1.2"`, **no `maximum`** |
+| statuscounter | 3.0.3 / 3.0.4 | 3.1.x (min 14.359) | `minimum: "3.0.4"`, `verified: "3.1.2"`, **no `maximum`** |
 | socketlib | 1.1.3+ | 1.1.4 | `minimum: "1.1.3"`, `verified: "1.1.4"` |
 | token-action-hud-FG | new release (see §9) | same | `minimum: <new version>` |
 | elevationruler | — | — | **remove integration** (see §6) |
@@ -144,6 +144,9 @@ template.json body at all.
       **Risk:** turning a model on for existing data will clean out any fields not in its
       schema. Test against a copy of a real world first; add `static migrateData` shims
       for any renamed fields.
+      *Note (later): this risk did occur. `HLMHistoryModel` lacked `obtainedAt` and `healed`,
+      which were dropped (see the "Pre-live-test fixes" section at the end of
+      `dev-log.md`).*
 - [x] Decide for `development`, `maneuver`, `deep_word`, `background`: either leave
       schemaless (`{}` in `documentTypes`, data kept as-is), or write models. Recommended:
       leave schemaless in this migration, models as a follow-up.
@@ -282,6 +285,9 @@ General rules for every app:
 - `Utils.activateButtons(html)` (`utils.js:219`) → accept an HTMLElement.
 - Remove `<form>` roots from non-form templates (AppV2 supplies the form via `tag: "form"`
   where needed).
+  *Note (later): each template part must still render exactly one root element, and the
+  roots the old `<form>` sized need a height of their own (see the "Pre-live-test fixes"
+  section at the end of `dev-log.md`).*
 
 Order (small → large):
 

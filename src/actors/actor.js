@@ -17,7 +17,6 @@ import {ItemsManager} from "./items-manager.js";
 import {
 	//ATTRIBUTE_ONLY_CONDITIONS,
 	findConditionFromStatus,
-	findConditionEffect,
 	NUMBERED_CONDITIONS,
 	quickCreateCounter,
 	CONDITIONS
@@ -107,43 +106,60 @@ export class HLMActor extends Actor {
 		for (const [key, value] of Object.entries(data)) {
 			if (key == "system.attributes") {
 				//All attributes
-				for (let [attrKey, attrData] of Object.entries(value)) {
-					let modifiers = attrData.values.standard.additions;
-					let filtered = modifiers.filter(
-						(mod) => mod.type != "condition"
-					);
-					attrData.values.standard.additions = filtered;
-					attrData = this.calculateAttributeData(attrData);
-					value[attrKey] = attrData;
-				}
-				data[key] = value;
-			} else if (key.indexOf("system.attributes") > -1 && value.values) {
+				this._recalculateAttributes(value);
+			} else if (key.indexOf("system.attributes") > -1) {
 				//One attribute
-				let modifiers = value.values.standard.additions;
-				let filtered = modifiers.filter(
-					(mod) => mod.type != "condition"
-				);
-				value.values.standard.additions = filtered;
-				const attrData = this.calculateAttributeData(value);
-				data[key] = attrData;
+				data[key] = this._recalculateAttribute(value);
 			} else if (key == "system") {
 				//Generic system object
-				let attrObject = value.attributes;
-				for (let [attrKey, attrData] of Object.entries(attrObject)) {
-					let modifiers = attrData.values.standard.additions;
-					let filtered = modifiers.filter(
-						(mod) => mod.type != "condition"
-					);
-					attrData.values.standard.additions = filtered;
-					attrData = this.calculateAttributeData(attrData);
-					attrObject[attrKey] = attrData;
+				this._recalculateAttributes(value?.attributes);
+				//A live model casts to its stored source, which drops changes made in place
+				if (value instanceof foundry.abstract.DataModel) {
+					data[key] = value.toObject(false);
 				}
-				value.attributes = attrObject;
-				data[key] = value;
 			}
 		}
-		await super.update(data, options);
+		const result = await super.update(data, options);
 		await this.applyConditions();
+		return result;
+	}
+
+	//The two helpers below are not #private: update() can run from the base constructor
+	//(prepareDerivedData), before a subclass's private methods are installed.
+	/**
+	 * Recalculate every attribute in an object of attributes, in place
+	 * @param {object} attributes Attribute data keyed by attribute, may be missing
+	 */
+	_recalculateAttributes(attributes) {
+		if (!attributes || typeof attributes != "object") return;
+		for (const [attrKey, attrData] of Object.entries(attributes)) {
+			attributes[attrKey] = this._recalculateAttribute(attrData);
+		}
+	}
+
+	/**
+	 * Strip condition modifiers from one attribute and recalculate it. Partial data
+	 * (such as a sheet submission) is returned unchanged.
+	 * @param {object} attrData Data for one attribute
+	 * @returns The recalculated attribute, or the original value if it is incomplete
+	 */
+	_recalculateAttribute(attrData) {
+		const standard = attrData?.values?.standard;
+		if (
+			!Array.isArray(standard?.additions) ||
+			typeof standard.base != "number"
+		)
+			return attrData;
+		//Callers add AttributeElement instances, which the schema would cast to {}
+		standard.additions = standard.additions
+			.filter((mod) => mod.type != "condition")
+			.map((mod) => ({...mod}));
+		if (Array.isArray(attrData.values.bonus)) {
+			attrData.values.bonus = attrData.values.bonus.map((mod) => ({
+				...mod
+			}));
+		}
+		return this.calculateAttributeData(attrData);
 	}
 
 	async transferEffects() {
@@ -281,15 +297,7 @@ export class HLMActor extends Actor {
 				this.updatingConditions = false;
 
 				setTimeout(() => {
-					for (let app of Object.values(this.apps)) {
-						if (
-							!app.closing &&
-							(app._state === 1 || app._state === 2)
-						) {
-							//rendering or rendered
-							app.render();
-						}
-					}
+					Utils.rerenderOpenApps(this);
 				}, 100);
 				if (this.queueApply) {
 					this.queueApply = false;
@@ -306,9 +314,11 @@ export class HLMActor extends Actor {
 
 	async applySingleActiveEffect(activeEffect) {
 		if (this.queuedEffects.includes(activeEffect.name)) return;
-		const counterValue = activeEffect.getCounterValue()
-			? activeEffect.getCounterValue()
-			: await this.getPairedTokenValue(activeEffect);
+		//A condition added without a counter counts as 1
+		const counterValue =
+			activeEffect.getCounterValue() ??
+			(await this.getPairedTokenValue(activeEffect)) ??
+			1;
 
 		const effectValue = Math.max(Math.min(counterValue, 3), -3);
 
@@ -488,7 +498,8 @@ export class HLMActor extends Actor {
 			this.system.attributes.ballast
 		);
 		this.system.attributes.ballast = ballast;
-		if (this.isOwner) {
+		//Foundry prepares a temporary actor with no id before creating the real one
+		if (this.isOwner && this.id) {
 			this.update({
 				"system.attributes.ballast": this.system.attributes.ballast
 			}).then(() => {
@@ -607,14 +618,17 @@ export class HLMActor extends Actor {
 	 * Switch this actor from interactive to image grid
 	 */
 	async removeInteractiveGrid() {
-		this.grid = null;
 		let targetGridString =
 			"systems/fathomlessgears/assets/blank-grid-fish.JPG";
 		if (this.type == ACTOR_TYPES.fisher) {
 			targetGridString = "systems/fathomlessgears/assets/blank-grid.jpg";
 		}
-		this.setFlag("fathomlessgears", "interactiveGrid", false);
-		await this.update({"system.grid": targetGridString});
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": targetGridString,
+			"flags.fathomlessgears.interactiveGrid": false
+		});
+		this.grid = null;
 	}
 
 	/**
@@ -624,8 +638,10 @@ export class HLMActor extends Actor {
 	 */
 	async applyInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager.applyInternal(args.internal);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager.applyInternal(args.internal);
+			});
 		}
 	}
 
@@ -636,8 +652,10 @@ export class HLMActor extends Actor {
 	 */
 	async removeInternalDeactivateGrid(proceed, args) {
 		if (proceed) {
-			await args.actor.removeInteractiveGrid();
-			args.actor.itemsManager._removeItem(args.uuid);
+			await args.actor.itemsManager.queueChange(async () => {
+				await args.actor.removeInteractiveGrid();
+				await args.actor.itemsManager._removeItem(args.uuid);
+			});
 		}
 	}
 
@@ -647,8 +665,11 @@ export class HLMActor extends Actor {
 	 */
 	async assignInteractiveGrid(gridObject) {
 		this.grid = gridObject;
-		await this.update({"system.grid": gridObject.toJson()});
-		await this.setFlag("fathomlessgears", "interactiveGrid", true);
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": gridObject.toJson(),
+			"flags.fathomlessgears.interactiveGrid": true
+		});
 	}
 
 	/**
@@ -808,17 +829,12 @@ export class HLMActor extends Actor {
 		return result;
 	}
 
-	removeFocused() {
-		let tokens = this.getNonBallastTokens();
-		if (tokens && tokens.length > 0) {
-			let token = tokens[0];
-			const currentFocus = this.effects.find((effect) =>
-				effect.statuses.has(CONDITIONS.focused)
-			);
-			if (currentFocus) {
-				let effectId = findConditionEffect(CONDITIONS.focused);
-				token.toggleActiveEffect(effectId);
-			}
+	async removeFocused() {
+		const currentFocus = this.effects.find((effect) =>
+			effect.statuses.has(CONDITIONS.focused)
+		);
+		if (currentFocus) {
+			await this.toggleStatusEffect(CONDITIONS.focused, {active: false});
 		}
 	}
 

@@ -68,15 +68,17 @@ export class HLMItem extends Item {
 	/**
 	 * @override
 	 */
-	static migrateData(source) {
-		if (!source.system?.string_id || source.system.string_id === "-") {
-			if (!source.system) {
-				source.system = {};
-			}
+	static migrateData(source, ...rest) {
+		if (
+			typeof source.name == "string" &&
+			source.system &&
+			typeof source.system == "object" &&
+			(!source.system.string_id || source.system.string_id === "-")
+		) {
 			source.system.string_id = Utils.toLowerHyphen(source.name);
 		}
 
-		return super.migrateData(source);
+		return super.migrateData(source, ...rest);
 	}
 
 	async toggleBroken() {
@@ -315,10 +317,13 @@ export class HLMItem extends Item {
  * @param {FileRecord} source The file source of this item
  */
 export function createHLMItemData(itemName, record, data, source) {
+	const system = createHLMItemSystem(itemName, record.type, data, source);
 	const itemData = {
 		name: record.name,
 		type: record.type,
-		system: createHLMItemSystem(itemName, record.type, data, source)
+		//Foundry's schemas empty class instances (Attack, InternalTag, GridPoint,
+		//FileRecord), so reduce them to plain objects
+		system: JSON.parse(JSON.stringify(system))
 	};
 	return itemData;
 }

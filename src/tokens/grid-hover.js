@@ -7,8 +7,9 @@ import {HLMApplication} from "../sheets/application.js";
  */
 export class GridHoverHUD extends HLMApplication {
 	static DEFAULT_OPTIONS = {
+		//The template's own element carries the styling and position classes, so this
+		//wrapper has none: a positioned wrapper would hold it in the top left corner
 		id: "grid-hover-hud",
-		classes: ["grid-hover-hud", "popout"],
 		window: {
 			frame: false,
 			positioned: false,
@@ -67,17 +68,24 @@ export class GridHoverHUD extends HLMApplication {
 	}
 
 	/**
+	 * Whether an actor has a grid that this user may see
+	 */
+	canShowGrid(actor) {
+		return (
+			actor?.getFlag("fathomlessgears", "interactiveGrid") &&
+			actor.testUserPermission(
+				game.user,
+				CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
+			)
+		);
+	}
+
+	/**
 	 * check requirements then show grid
 	 */
 	checkShowGridRequirements(actor) {
-		setTimeout(function () {
-			if (
-				actor.getFlag("fathomlessgears", "interactiveGrid") &&
-				actor.testUserPermission(
-					game.user,
-					CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER
-				)
-			) {
+		setTimeout(() => {
+			if (this.canShowGrid(actor)) {
 				game.gridHover.assignActor(actor);
 			} else {
 				if (!this.lock) {
@@ -89,6 +97,14 @@ export class GridHoverHUD extends HLMApplication {
 
 	_onRender(context, options) {
 		super._onRender(context, options);
+		//Sit beside the sidebar whether it is expanded, collapsed or scaled
+		const sidebar = document.getElementById("sidebar");
+		if (sidebar) {
+			const offset =
+				document.documentElement.clientWidth -
+				sidebar.getBoundingClientRect().left;
+			this.element.style.setProperty("--sidebar-offset", `${offset}px`);
+		}
 		this.actor?.grid.activateListeners(this.element);
 	}
 
@@ -110,7 +126,8 @@ export class GridHoverHUD extends HLMApplication {
 	 */
 	clear() {
 		this.actor = null;
-		this.close().then(() => {
+		//No animation: a frameless window has none, and Foundry would wait 1 s for it
+		this.close({animate: false}).then(() => {
 			if (this.awaitingRefresh && this.actor) {
 				this.render({force: true});
 			}
@@ -138,14 +155,19 @@ export class GridHoverHUD extends HLMApplication {
 				this.clear();
 			}
 		} else {
+			//Pinning with no grid on show would hide every later one until unpinned
+			const actor = this.hovering
+				? this.hoveredToken.actor
+				: this.hoveredSidebarActor;
+			if (!this.canShowGrid(actor)) return;
 			if (this.hovering) {
 				this.lock = true;
-				if (!showOnHover) {
+				if (!showOnHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredToken.actor);
 				}
 			} else if (this.hoveringSidebar) {
 				this.lock = true;
-				if (!showOnSidebarHover) {
+				if (!showOnSidebarHover || !this.actor) {
 					this.checkShowGridRequirements(this.hoveredSidebarActor);
 				}
 			}
@@ -194,7 +216,14 @@ export class GridHoverHUD extends HLMApplication {
 		// the V1 base-class hook (closeApplication) and the ActorSheet-specific V1 hook
 		// (closeActorSheet) are both dead code - closeApplicationV2 alone now covers every
 		// app in the system.
-		Hooks.on("closeApplicationV2", () => clearGrid());
+		//The HUD's own close must not clear the actor it is about to show next
+		Hooks.on("closeApplicationV2", (app) => {
+			if (app !== game.gridHover) clearGrid();
+		});
+		//Follow the sidebar's edge once it has finished sliding
+		Hooks.on("collapseSidebar", () =>
+			setTimeout(() => game.gridHover.refresh(), 300)
+		);
 
 		Hooks.on("updateActor", (...args) => refreshGrid(...args));
 		Hooks.on("updateActiveEffect", (condition) =>
@@ -246,9 +275,20 @@ function clearGrid() {
  * @param {HLMActor} actor The actor that has been updated
  */
 function refreshGrid(actor) {
-	if (game.gridHover?.rendered && game.gridHover.actor._id == actor.id) {
+	if (game.gridHover?.rendered && game.gridHover.actor?._id == actor?.id) {
+		//The grid may have been removed while the HUD was pinned. Check the actor on show:
+		//unlinked tokens of one actor share its id
+		if (
+			!game.gridHover.actor?.getFlag("fathomlessgears", "interactiveGrid")
+		) {
+			game.gridHover.lock = false;
+			game.gridHover.clear();
+			return;
+		}
 		setTimeout(() => {
-			game.gridHover.render({force: true});
+			if (game.gridHover.actor?.grid) {
+				game.gridHover.render({force: true});
+			}
 		}, 20);
 	}
 }

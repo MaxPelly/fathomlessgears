@@ -24,7 +24,9 @@ export class RollHandler {
 
 	startRollDialog(actor, attributeKey, internalId, actionCode) {
 		const modifiers = [];
-		const attribute = actor.attributesWithConditions[attributeKey];
+		//Not set until conditions are first applied
+		const attribute = (actor.attributesWithConditions ??
+			actor.system.attributes)[attributeKey];
 		modifiers.push(
 			new RollElement(
 				attribute.values.standard.base,

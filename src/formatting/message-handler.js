@@ -310,7 +310,7 @@ export class MessageHandler {
 			).then((html) => {
 				popout.innerHTML = html;
 				game.tooltip.activate(event.target, {
-					content: popout
+					html: popout
 				});
 				//game.tooltip.lockTooltip();
 			});

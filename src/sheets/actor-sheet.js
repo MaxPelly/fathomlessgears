@@ -13,8 +13,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 	static DEFAULT_OPTIONS = {
 		classes: ["fathomlessgears", "sheet", "actor", "themed", "theme-light"],
 		position: {width: 750, height: 650},
+		window: {resizable: true},
 		form: {submitOnChange: true},
-		dragDrop: [{dragSelector: ".item-list .item", dropSelector: null}],
 		actions: {
 			roll: HLMActorSheet.#onRoll,
 			breakInternal: HLMActorSheet.#onBreakInternal,
@@ -42,9 +42,13 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 
 	static PARTS = {
 		fisher: {
-			template: "systems/fathomlessgears/templates/fisher-sheet.html"
+			template: "systems/fathomlessgears/templates/fisher-sheet.html",
+			scrollable: [".tab.active .tab-content"]
 		},
-		fish: {template: "systems/fathomlessgears/templates/fish-sheet.html"}
+		fish: {
+			template: "systems/fathomlessgears/templates/fish-sheet.html",
+			scrollable: [".tab-content"]
+		}
 	};
 
 	editingHistory = false;
@@ -106,12 +110,22 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		//Split attribute types
 		context.rolled = {};
 		context.flat = {};
-		for (const [key, value] of Object.entries(
-			context.actor.attributesWithConditions
-		)) {
+		//Not set until conditions are first applied, e.g. just after creation or a reload.
+		//The sheet refreshes once they are.
+		const attributes =
+			context.actor.attributesWithConditions ??
+			context.actor.toObject().system.attributes;
+		for (const [key, value] of Object.entries(attributes)) {
 			value.label = Utils.getLocalisedAttributeLabel(key);
 			if (key == "ballast") {
-				context.ballast = value;
+				//Unlike other attributes, the ballast total includes the custom modifier
+				//(initiative reads it), and the sheet shows that separately. Recalculated
+				//on a copy because the saved total lags behind an edit.
+				const ballast = context.actor.calculateBallastData(
+					foundry.utils.deepClone(value)
+				);
+				ballast.total -= ballast.values.custom || 0;
+				context.ballast = ballast;
 			} else {
 				Utils.isRollableAttribute(key)
 					? (context.rolled[key] = value)
@@ -175,6 +189,10 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 			context.interactiveGrid = true;
 			context.grid = this.actor.grid;
 		}
+		//A grid saved without its flag is JSON, not an image path
+		context.gridImage = Utils.isJsonString(this.actor.system.grid)
+			? this.actor.system.schema.getField("grid").initial
+			: this.actor.system.grid;
 		return context;
 	}
 
@@ -328,6 +346,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		if (!this.testOwnership()) {
 			return null;
 		}
+		//Dropping one of this actor's own items back on it would duplicate it
+		if (item.parent === this.actor) return null;
 		if (this.actor.itemsManager.canDropItem(item)) {
 			this.actor.itemsManager.receiveDrop(item, event);
 		} else {
@@ -445,7 +465,13 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		if (!this.testOwnership()) {
 			return false;
 		}
-		new FileUploader(this, {importNameOption: true});
+		new FileUploader(this, {
+			importNameOption: true,
+			//A first import always starts full
+			refillOption:
+				this.actor.type == ACTOR_TYPES.fisher &&
+				this.actor.getFlag("fathomlessgears", "initialised")
+		});
 	}
 
 	async onFileLoaded(fileData, _fileName, options) {
@@ -456,7 +482,8 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		populateActorFromGearwright(
 			this.actor,
 			preparedData,
-			options?.importNameFlag
+			options?.importNameFlag,
+			options?.refillFlag
 		).then(() => {
 			this.loading = false;
 			//Small delay to allow for the sheet to load post updates

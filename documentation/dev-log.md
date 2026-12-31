@@ -525,6 +525,9 @@ checked directly too, not just inferred from the plan's prose:
 - **`history_event`:** JSON *is* committed (`src/packs/injuries/`,
   `src/packs/touch_of_the_deep/`) - checked directly, no extraction needed. Exact match
   against `HLMHistoryModel` (`attributes`, `type`, `description`, `mechanics`).
+  *Note (later): true of the committed JSON, but the check was incomplete. The system also
+  writes `obtainedAt` and `healed` to history items at runtime. The model did not declare
+  them, so they were dropped (see "Pre-live-test fixes" at the end of this log).*
 - Fixed the key mismatch itself: `CONFIG.Item.dataModels` in `fathomlessgears.js` used
   `frame`/`template`/`history`, but the actual item types are `frame_pc`/`fish_template`/
   `history_event` - corrected to match, which is what actually turns these three models on
@@ -610,6 +613,9 @@ it's a pre-existing design gap this chunk exposes rather than one it introduces:
   feature into a working one that also happens to lack collision-proofing, and both of
   those were already latent in `Utils.toLowerHyphen`/`findCompendiumItemFromId`, not
   written as part of this migration.
+  *Note (later): the rewritten `migrateData` itself also threw for partial data with no name
+  and overwrote a stored `string_id` on rename; both are guarded now (see "Pre-live-test
+  fixes" at the end of this log).*
   **Decision (confirmed with the maintainer):** leave as-is. Redesigning `toLowerHyphen`/
   the lookup to be collision-safe is a content-integrity/product decision (what scope
   counts as a collision, how to disambiguate) independent of Foundry version compatibility,
@@ -785,6 +791,9 @@ Re-verified after the fix: `npm run lint` clean, `npx prettier --check` clean.
 placeholder stub ("Item sheets coming soon"). `HandlebarsApplicationMixin(ItemSheetV2)`,
 `tag: "form"` + `form: {submitOnChange: true}` replacing the template's own `<form>`
 wrapper.
+*Note (later): "trivial" was wrong. Removing the template's `<form>` left two root elements,
+so every item sheet threw when opened until the template was wrapped in one element (see
+"Pre-live-test fixes" at the end of this log).*
 
 **Step 8 - `HLMActorSheet`:** the largest single file in this migration (529 lines, two
 ~130-250 line templates, ~9 partials). Converted whole in one pass since the base class
@@ -891,6 +900,9 @@ change (AppV1 -> AppV2) makes an incremental per-method migration impossible - e
   changes were needed for this chunk specifically - the rest of §8 (core CSS variable
   migration, `@layer` interactions, Font Awesome 7 icons, dark theme) is unrelated to the
   sheet conversion and remains open for a dedicated pass.
+  *Note (later): more CSS was needed. The actor sheet could not scroll or resize, and the
+  16 px resource inputs showed no digits because of Foundry's input padding (see
+  "Pre-live-test fixes" at the end of this log).*
 
 **Verification:** `npm run lint` clean, `npx prettier --check` clean, full `src/`
 `.mjs`-copy syntax sweep clean, every touched template (both sheets + all 9 modified
@@ -932,6 +944,9 @@ frame is now *simultaneously* `.fathomlessgears` and a `<form>` on the same elem
 descendant relationship), rewritten as `.fathomlessgears.sheet {height:100%}` - scoped to
 sheets specifically, not dialogs, since only the actor/item sheets carry the `"sheet"`
 class.
+*Note (later): that rule gives the app frame a height but not the `.fisher`/`.fish` roots
+inside it, so percentage heights below them did not resolve and tab content was clipped; the
+roots now have their own height (see "Pre-live-test fixes" at the end of this log).*
 
 **Design question resolved with the maintainer, not guessed:** `theme.css` redefines
 roughly 50 of Foundry core's own CSS custom property names (`--color-*` plus
@@ -1309,5 +1324,184 @@ already assigned) - neither is a plausible way for an unset `gridType` to reach 
 particular lines the way it reached `basicAction` via a plain HUD button click.
 `items-manager.js:169`/`actor.js:87` already guard their own `gridType` reads correctly.
 
+*Note (later): a blank `gridType` did not necessarily mean that no grid was assigned.
+`applyGrid` set the id on the live model, and that change was not saved, so new and imported
+actors could lose it. This may be what caused the error above, and it also means the import
+paths were not safe from it (see "Pre-live-test fixes" at the end of this log).*
+
 **Verification:** `npm run lint` clean, `npx prettier --check` clean, `.mjs` syntax check
 clean. Please re-test.
+
+## Pre-live-test fixes: eight bugs found by review, none yet run in a live Foundry world
+
+**Nothing below has been run in a live Foundry client.** There was no real Foundry server,
+world database, socket or compendium. Each fix was instead checked against Foundry's own
+v13.351 and v14.371 source (`common/` and `client/`), with the real document classes loaded
+in Node and, for sheets and CSS, the real client script and stylesheets in headless Chromium
+behind a stub server. Every fix was checked on both versions. `system.json` lists 14.368
+as verified, while these checks used 14.371. `eslint` was clean for the JavaScript files
+changed and `prettier --check` for the JavaScript and CSS. Neither covers `item-sheet.html`
+(fix 7), because HTML is in `.prettierignore`. Commits `fd6eba7` to `4cb3cdf`.
+
+**Fixes**
+
+1. **Sheet edits failed to save** (`fd6eba7`, `actor.js`). `HLMActor#update` assumed every
+   attribute it received was complete. ApplicationV2 submits partial attribute data, so it
+   threw. Now only attributes with full standard data are recalculated, anything else passes
+   through, and the `super.update` result is returned. The helpers are ordinary `_` methods,
+   not `#private`: `update` can run from the base constructor, before private methods exist.
+   Checked by calling `update` with partial, whole and nested data, including from the
+   constructor path.
+2. **History items lost `obtainedAt` and `healed`** (`de5343e`, `base-item-schema.js`,
+   `item.js`). `HLMHistoryModel` never declared them, so once the model was applied Foundry
+   dropped them: the history table was empty and healed injuries could not be un-healed.
+   Both are declared now. `migrateData` nulls an `obtainedAt` that is not a whole number so
+   one bad value cannot invalidate an item. `HLMItem.migrateData` now only backfills
+   `string_id` when it has a name and a system object (it threw when there was no name, and
+   a name-only update overwrote a stored id) and passes the extra argument v14 sends.
+   Checked against real `DataModel` cleaning and validation on both versions.
+3. **Rolling while Focused failed on v14** (`32d2cf4`, `actor.js`, `conditions.js`,
+   `roll-dialog.js`). `removeFocused` used `TokenDocument#toggleActiveEffect`, which v14
+   removed. It now uses `Actor#toggleStatusEffect`, so it also works for an actor with no
+   token on the scene. It is deliberately not awaited: awaiting left the dialog clickable for
+   a server round trip and a double click rolled twice. Failure is logged and never stops the
+   roll. `findConditionEffect` was removed. Checked with simulated server latency and
+   double clicks.
+4. **Open sheets kept showing old totals after a condition or internal change**
+   (`f6bc723`, `actor.js`, `items-manager.js`, `utils.js`). Foundry re-renders a sheet when
+   its document changes, but the system's own follow-up refresh, which runs once totals are
+   recalculated, tested ApplicationV1 properties (`_state`, `closing`) and so never matched
+   a V2 sheet. `Utils.rerenderOpenApps` uses the V2 render state. It skips the render while
+   a field holds uncommitted typed text, and renders 200 ms after that field is left (a
+   render inside `blur` removed the next click or focus target). Checked with real key
+   events in Chromium.
+5. **Changes made in place on `actor.system` were not saved** (`39cc4d3`, `actor.js`,
+   `items-manager.js`). Callers change `actor.system` and pass it to `update()`. Foundry casts
+   a live model to its stored source, which dropped the changes, so frames, sizes, grids,
+   internals and imports were not saved. A live model is now passed as `toObject(false)`.
+   Modifiers are copied to plain objects (`AttributeElement` instances were rejected on v13 and silently
+   dropped on v14). In `applyFrame`, `system.frame` is set just before the final update,
+   because the ballast update before it rebuilds the actor from saved data. Checked with
+   the real client update sequence (clean, diff, server round trip, `updateSource`) on both
+   versions, with random latency.
+6. **Actor sheet could not scroll or resize** (`579220a`, `actor-sheet.js`, `utils.css`).
+   The `<form>` that gave the template roots a height was removed, so `.tab-content` grew
+   to its full height (1062 px in a 612 px window) and was clipped. `.fisher` and `.fish`
+   now have `height: 100%`, the window is resizable (V1 sheets were), and `scrollable` on
+   both parts keeps the scroll position across renders. Checked by measuring and scrolling
+   with real input events, resizing, and comparing screenshots with V1.
+7. **Item sheets did not open** (`250d9e0`, `item-sheet.html`). Removing the `<form>` left a
+   `<header>` and a `<div>` side by side, and a sheet part must render a single element
+   (`Template part "main" must render a single HTML element.`). The template is wrapped in
+   one `<div>`. Checked: it fails with that exact error before and renders after; rename
+   sends one update and saves; re-render works; a locked-compendium item is read-only. The
+   other part templates were confirmed to have one root each.
+8. **Resource numbers were invisible** (`4cb3cdf`, `sheet.css`). Foundry pads inputs 8 px a
+   side, leaving no room in the 16 px core, repair and marbles boxes. The horizontal padding
+   is removed and `outline-offset: 0` keeps the focus ring off the digits. Checked with
+   one- and two-digit values, focused and unfocused, against V1 screenshots. Two digits fit
+   a 16 px box exactly.
+
+**Added after the final review: `.fsh` imports lost item data** (`item.js`, `fsh-manager.js`).
+The importer builds items from class instances (`Attack`, `InternalTag`, `GridPoint`,
+`FileRecord`), which Foundry's schemas turn into empty objects on v13 and v14, the same cause
+as fix 5. Imported internals lost their attack, tags and grid spaces, and items lost the record
+of their source file. `createHLMItemData` now reduces the data to plain objects. Because
+the source record is now saved, "remove" and "overwrite" would also have deleted copies a user
+keeps in their own compendiums, so `deleteFileRecord` only touches the importer's
+`world.*_imported` compendiums. Checked by importing a real fish `.fsh` through both versions'
+data code. No fisher `.fsh` was available to test.
+
+**Added during live testing on v13**
+
+- **Errors when creating an actor** (`actor.js`, `actor-sheet.js`), older than the migration.
+  `calculateBallast` updated Foundry's temporary actor, which has no id, and the sheet read
+  `attributesWithConditions` before conditions were first applied, so it did not open after
+  "Create Actor", just after a reload, or from a locked compendium. The update is now skipped
+  without an id, and the sheet falls back to the saved attributes until its next refresh.
+  Rolls use the same fallback (`roll-handler.js`, `attack.js`).
+- **Custom ballast was shown twice** (`actor-sheet.js`), e.g. "5 + 4" for 1 + 4. The ballast
+  total includes the custom modifier because initiative reads it. The sheet now shows the
+  total without it, recalculated on a copy because the saved total lags behind an edit.
+- **The movement ruler ignored custom Speed** (`token-ruler.js`). It now counts that and
+  conditions such as Slowed.
+- **Importing or dropping a grid requested its JSON as an image** (`actor.js`), older than the
+  migration. The grid and its `interactiveGrid` flag were saved in two updates, and a sheet
+  drawn between them used `system.grid` as the image path, causing a 404. They are now one
+  update.
+- **The grid HUD ignored its position setting** (`grid-hover.js`, `canvas.css`,
+  `grid-hover-template.html`), caused by the migration. ApplicationV2 adds a wrapper, which had
+  the same id and class as the template's own element. The wrapper sat in the top left corner
+  and the HUD was placed relative to it, half off screen by default. The wrapper is now
+  unstyled, and the right-hand positions use the sidebar's real edge.
+- **Tag tooltips used the deprecated `content` option** (`message-handler.js`), now `html`.
+
+**Older problems fixed after v13 live testing**
+
+- **Quick drops and breaks lost modifiers** (`items-manager.js`). Each change edits the actor and
+  then saves it, so overlapping ones overwrote each other. They now run one at a time
+  (`queueChange`).
+- **Importing again** keeps the repair kits, core and marbles already spent, unless "Refill" is
+  ticked in the import window (`gearwright-actor.js`, `uploader.js`).
+- **Initiative** counts custom Speed when breaking ties.
+- **.FSH Manager:** overwriting a file no longer drops the files after it from the list, and the
+  first `grids.json` import gets a compendium label.
+- **Sheet:** readable header and card titles, room for two-digit values, "Create manually" above
+  the cards, `TYPES` labels for window titles, and cards that can be dragged out. An actor's own
+  item dropped back on its sheet or token is ignored.
+- **Grid HUD:** follows the sidebar when it opens or closes, closes at once, and closes if the
+  grid is removed while pinned. The pin key does nothing for an actor with no grid; it used to
+  pin an empty HUD, which hid every later one. If the HUD was cleared while the pointer stayed
+  put (e.g. after moving a token), the key shows it again.
+- **Smaller:** a missing old frame, a condition with no counter (`NaN`), a grid saved without its
+  flag, ballast tokens placed off the right of the map, and a typo in the siltstalker size lookup.
+- The minimum Status Icon Counters version is 3.0.4. 3.0.2 is for v12 and throws on v13.
+
+**Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
+an alpha):
+
+- Edit name, a resource, EL and a custom modifier (including ballast) on a fisher, and
+  name and a custom modifier on a fish (its sheet has no resources or EL). Clear a box,
+  reload: values persist and nothing else changes. Foundry's source leaves keys missing
+  from a partial update alone; this confirms it end to end.
+- Roll and drop an injury and a Touch result; move, heal, un-heal and delete them; reload.
+  Repeat on a copy of a v12 world.
+- Roll while Focused (sheet and HUD; linked, unlinked, a fish with a ballast token): one
+  extra die, and Focused clears once.
+- With a sheet open, add or remove a condition and break an internal; scroll and resize;
+  tab between fields while typing.
+- Drop a frame and an internal, and import from Gearwright, then reload. Import the same
+  file twice on fisher and fish and check nothing doubles.
+- Open an item sheet from the sidebar and from a compendium; rename and reopen.
+- With a GM and a player connected, check that each sees the other's changes on an open sheet.
+- Unlinked tokens: edit a field on the sheet. On an unlinked fish, break an internal, then
+  change something unrelated on its base actor and check that the token still follows it.
+
+**Known limits**
+
+- A value changed by a hand-made Active Effect is saved into the actor again on each later
+  drop. The system's own statuses define no changes, so this needs a custom effect, a macro
+  or a module.
+- Actors built on an alpha may lack a saved grid or frame id. Importing over them can fail or
+  double-count, so recreate them.
+- History items saved under an alpha load with `obtainedAt: null`. They do not show in the
+  table and cannot be deleted from the sheet. The alphas never saved their attribute
+  modifiers, so those are missing from the actor too.
+- Foundry's own re-render after any update still discards text being typed, for example in
+  the next field while the previous one is saving on a slow server. Fix 4 only holds back the
+  system's extra refresh.
+- If the sheet template loads slowly, the first render after creating an actor can miss its
+  refresh and show totals without conditions until the next change.
+- An actor opened from a locked compendium never shows condition modifiers, and Foundry logs
+  that it may not update documents there.
+- On an unlinked token, breaking or adding an internal stores the affected attributes' totals
+  on the token. Those totals no longer follow later changes to the base actor.
+- `system.internals` gains the new ids on every import and is never pruned. Nothing reads it.
+- Pressing Enter in the item name field sends the same update twice.
+- Items imported from a `.fsh` on an alpha are damaged and are not repaired. Importing again
+  leaves both copies, and lookups can find the damaged one. Delete the imported world
+  compendiums first.
+
+**Older problems, cosmetic or never fixed**
+
+- The sidebar does not scroll in a short window (as in V1).

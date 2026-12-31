@@ -222,7 +222,7 @@ export class FshManager extends HLMApplication {
 					record.filename === args.fileId.filename &&
 					record.version === args.fileId.version
 				) {
-					args.fshManager.dataFiles.splice(index);
+					args.fshManager.dataFiles.splice(index, 1);
 					break;
 				}
 				index += 1;
@@ -514,6 +514,9 @@ function getJsonVersion(_rawJson) {
  */
 export async function deleteFileRecord(fileId, dialog) {
 	for (const compendium of game.packs) {
+		//Only the importer's own compendiums: copies elsewhere belong to the user
+		if (!compendium.collection.startsWith("world.")) continue;
+		if (!compendium.metadata.name.endsWith("_imported")) continue;
 		dialog.updateLoadingMessage(
 			`${game.i18n.localize("MANAGER.removing")} ${compendium.metadata.label}`
 		);
