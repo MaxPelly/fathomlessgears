@@ -1,16 +1,10 @@
 # Foundry v13 + v14 Migration Plan
 
 Target: **Foundry 13.351 → 14.x** (verified 14.368). v12 support is dropped.
-Status: **§1-§8, §10 implemented** (checkboxes below reflect this); **§9 not started**
-(separate `token-action-hud-FG` repo, not present in this workspace). Every implemented
-item was verified as far as this sandboxed, no-live-client environment allows (linting,
-syntax checks, JSON/Handlebars/CSS validation, and direct verification against Foundry's
-real API docs where the plan's own prose made a specific, checkable claim) - **none of it
-has been tested in an actual running Foundry client.** See `documentation/dev-log.md` for
-the full session-by-session record, including every bug found and fixed along the way,
-every deliberate deviation from this plan's original text (each cross-referenced from the
-relevant checkbox below), and the complete list of "needs a live client" items §12's test
-matrix was already tracking.
+Status: **complete, released as 2.0.0-beta2** (2026-12-31), with `token-action-hud-FG`
+2.0.0-beta1. Tested in a live v13 world. **Still to do:** the test matrix (§12) in a live v14
+world, and an upgraded v12 world on either version. See `documentation/dev-log.md` for the full
+record, including bugs found and deliberate deviations from this plan.
 
 ## Guiding decisions
 
@@ -391,19 +385,17 @@ Order (small → large):
 
 ## 9. token-action-hud-FG (separate repo)
 
-**Entirely out of scope for this workspace - `token-action-hud-FG` is a separate
-repository, not present here.** None of this section could be started from this session;
-left unchecked in full, not attempted.
+Done in the `token-action-hud-FG` repository and released as 2.0.0-beta1.
 
-- [ ] `module.json`: compatibility `{"minimum":"13.351","verified":"14.368"}`; requires
+- [x] `module.json`: compatibility `{"minimum":"13.351","verified":"14.368"}`; requires
       `token-action-hud-core` `{"minimum":"2.1.0","verified":"2.1.1"}`; system
       relationship `fathomlessgears` → the new system version.
-- [ ] `scripts/constants.js`: `REQUIRED_CORE_MODULE_VERSION = "2"` (accepts any 2.x ≥ 2.1).
+- [x] `scripts/constants.js`: `REQUIRED_CORE_MODULE_VERSION = "2"` (accepts any 2.x ≥ 2.1).
 - [ ] Re-test all action categories (attributes, weapons/active/passive internals,
       maneuvers, deep words, conditions, utility actions) against the system public API
-      listed at the top.
+      listed at the top. (Works on v13; v14 only in a browser test page.)
 - [ ] Optional: adopt 2.1's `hasContextMenu` for internals (e.g. break/repair from HUD).
-- [ ] Release it before (or together with) the system release, and set the system's
+- [x] Release it before (or together with) the system release, and set the system's
       `requires` minimum to that version.
 
 ## 10. Smaller pre-existing bugs worth fixing during testing

@@ -1,5 +1,8 @@
 # Notes for the `token-action-hud-FG` v13/v14 migration
 
+> **Done.** The module was migrated and released as 2.0.0-beta1, for Token Action HUD Core 2.1.x. These
+> notes are kept as a record; the checklist below was not updated.
+
 Written at the end of the `fathomlessgears` system's own v13/v14 migration (target:
 Foundry 13.351 → 14.x, verified 14.368), for whoever picks up the companion
 `token-action-hud-FG` module next. That work happens in a separate repository this
