@@ -616,14 +616,17 @@ export class HLMActor extends Actor {
 	 * Switch this actor from interactive to image grid
 	 */
 	async removeInteractiveGrid() {
-		this.grid = null;
 		let targetGridString =
 			"systems/fathomlessgears/assets/blank-grid-fish.JPG";
 		if (this.type == ACTOR_TYPES.fisher) {
 			targetGridString = "systems/fathomlessgears/assets/blank-grid.jpg";
 		}
-		this.setFlag("fathomlessgears", "interactiveGrid", false);
-		await this.update({"system.grid": targetGridString});
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": targetGridString,
+			"flags.fathomlessgears.interactiveGrid": false
+		});
+		this.grid = null;
 	}
 
 	/**
@@ -656,8 +659,11 @@ export class HLMActor extends Actor {
 	 */
 	async assignInteractiveGrid(gridObject) {
 		this.grid = gridObject;
-		await this.update({"system.grid": gridObject.toJson()});
-		await this.setFlag("fathomlessgears", "interactiveGrid", true);
+		//One update: without the flag, the sheet uses system.grid as an image path
+		await this.update({
+			"system.grid": gridObject.toJson(),
+			"flags.fathomlessgears.interactiveGrid": true
+		});
 	}
 
 	/**

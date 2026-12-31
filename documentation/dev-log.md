@@ -1425,6 +1425,10 @@ data code. No fisher `.fsh` was available to test.
   total without it, recalculated on a copy because the saved total lags behind an edit.
 - **The movement ruler ignored custom Speed** (`token-ruler.js`). It is now counted. Conditions
   such as Slowed are still ignored.
+- **Importing or dropping a grid requested its JSON as an image** (`actor.js`), older than the
+  migration. The grid and its `interactiveGrid` flag were saved in two updates, and a sheet
+  drawn between them used `system.grid` as the image path, causing a 404. They are now one
+  update.
 - **Tag tooltips used the deprecated `content` option** (`message-handler.js`), now `html`.
 
 **Needs a live client, on both v13 and v14** (use newly created actors, not ones built on
@@ -1468,6 +1472,9 @@ an alpha, and wait for each drop or break to finish before the next):
   refresh and show totals without conditions until the next change.
 - An actor opened from a locked compendium never shows condition modifiers, and Foundry logs
   that it may not update documents there.
+- The same 404 can still occur for an actor whose grid was saved without its flag, or if the
+  grid is saved while the sheet's template is first loading.
+- Dropping a fish's grid while its grid HUD is pinned throws in `grid-hover.js`.
 - On an unlinked token, breaking or adding an internal stores the affected attributes' totals
   on the token. Those totals no longer follow later changes to the base actor.
 - `system.internals` gains the new ids on every import and is never pruned. Nothing reads it.
