@@ -218,3 +218,13 @@ Compatibility with Foundry v13 and v14. Foundry v12 is no longer supported: stay
 - Fix a bug where locking the grid HUD with no grid on show hid every later one
 
 Actors made on a 2.0.0 alpha should be remade or imported again, and any `.fsh` file loaded again, because the alphas lost some of their data.
+
+## Version 2.0.0-beta3
+
+The ideas for the first four fixes come from `twelfthrootoftwo`'s `v13-attempt-2` branch.
+
+- Fix a bug where conditions changed quickly on an unlinked fish or its ballast token could be lost from both
+- Fix a bug where an unlinked fish's existing conditions were not copied to a new ballast token, and were then lost from the fish
+- Fix a bug where the grid HUD covered the scene controls in the Top Left and Bottom Left positions
+- Fix a bug where the grid HUD's text ran past its bottom edge for a fish
+- Fix a bug where removing a condition just after adding it could leave totals without the other conditions

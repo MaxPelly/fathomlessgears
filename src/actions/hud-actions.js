@@ -103,17 +103,19 @@ export class HUDActionCollection {
 					await effect.setCounterVisibility();
 
 					if (!originalToken.isLinked) {
-						setTimeout(() => {
-							createdToken.actor.setFlag(
+						setTimeout(async () => {
+							//The transfer finds the paired actor by these flags
+							await createdToken.actor.setFlag(
 								"fathomlessgears",
 								"originalActorReference",
 								originalToken.actor.uuid
 							);
-							originalToken.actor.setFlag(
+							await originalToken.actor.setFlag(
 								"fathomlessgears",
 								"ballastActorReference",
 								createdToken.actor.uuid
 							);
+							await originalToken.actor.transferAllEffects();
 						}, 50);
 					}
 					let createdTokenDrawn = canvas.tokens.placeables.filter(

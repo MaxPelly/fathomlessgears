@@ -18,7 +18,6 @@ import {
 	//ATTRIBUTE_ONLY_CONDITIONS,
 	findConditionFromStatus,
 	NUMBERED_CONDITIONS,
-	quickCreateCounter,
 	CONDITIONS
 } from "../conditions/conditions.js";
 
@@ -162,69 +161,139 @@ export class HLMActor extends Actor {
 		return this.calculateAttributeData(attrData);
 	}
 
-	async transferEffects() {
+	/**
+	 * The other half of an unlinked fish and its ballast token, which are separate actors
+	 * that share their conditions
+	 * @returns {HLMActor|null} The paired actor, or null if there is none
+	 */
+	getPairedActor() {
+		const original = this.getFlag(
+			"fathomlessgears",
+			"originalActorReference"
+		);
+		const paired = fromUuidSync(
+			original ?? this.getFlag("fathomlessgears", "ballastActorReference")
+		);
+		if (!paired || paired.token?.parent !== this.token?.parent) return null;
+		//A copied fish token keeps the reference to the first fish's ballast token
 		if (
-			this.firstOwner() &&
-			game.user.id == this.firstOwner().id &&
-			!this.isTransferring
+			!original &&
+			paired.getFlag("fathomlessgears", "originalActorReference") !==
+				this.uuid
 		) {
-			let thisIsBallast = Boolean(
-				this.getFlag("fathomlessgears", "originalActorReference")
+			return null;
+		}
+		return paired;
+	}
+
+	/**
+	 * Copy one changed condition to the paired actor. Called on every client, and acts on
+	 * one: that of the user who made the change, or the active GM if that user cannot edit
+	 * the paired actor.
+	 * @param {string} status The condition's status id
+	 * @param {object} options The database operation that made the change
+	 * @param {string} userId The user who made the change
+	 */
+	transferEffect(status, options, userId) {
+		const paired = this.getPairedActor();
+		//A change copied from the paired actor must not be sent back to it
+		if (!paired || options.fathomlessgears?.copiedFrom === paired.uuid)
+			return;
+		let user = game.users.get(userId);
+		if (!user || !paired.testUserPermission(user, "OWNER")) {
+			user = game.users.activeGM;
+		}
+		if (user?.id !== game.user.id) return;
+		this.queueEffectTransfer(paired, [status]);
+	}
+
+	/**
+	 * Make the paired actor's conditions match this one's
+	 */
+	async transferAllEffects() {
+		const paired = this.getPairedActor();
+		if (!paired) return;
+		const statuses = [...this.effects, ...paired.effects].map(
+			(effect) => effect.statuses.values().next().value
+		);
+		await this.queueEffectTransfer(paired, new Set(statuses));
+	}
+
+	/**
+	 * Transfers between two actors run one at a time, in the order the changes were made
+	 */
+	queueEffectTransfer(paired, statuses) {
+		//Both actors use the original's queue
+		const original = this.getFlag(
+			"fathomlessgears",
+			"originalActorReference"
+		)
+			? paired
+			: this;
+		const previous = original.effectTransfers ?? Promise.resolve();
+		original.effectTransfers = previous.then(async () => {
+			for (const status of statuses) {
+				try {
+					await this._matchPairedEffect(paired, status);
+				} catch (error) {
+					console.error(error);
+				}
+			}
+		});
+		return original.effectTransfers;
+	}
+
+	/**
+	 * Create, update or delete one condition on the paired actor to match this actor's
+	 * current state, which may have moved on since the change that asked for this
+	 */
+	async _matchPairedEffect(paired, status) {
+		//The ballast condition belongs to the ballast token only
+		if (!status || status == "ballast") return;
+		const find = (actor) =>
+			actor.effects.filter(
+				(effect) => effect.statuses.values().next().value == status
 			);
-			let pairedActorId = thisIsBallast
-				? this.getFlag("fathomlessgears", "originalActorReference")
-				: this.getFlag("fathomlessgears", "ballastActorReference");
-			let pairedActor = fromUuidSync(pairedActorId);
-			if (!pairedActor) return;
-			let thisEffects = this.appliedEffects;
-			let pairedEffects = pairedActor.appliedEffects;
-			let pairedTokens = thisIsBallast
-				? pairedActor?.getNonBallastTokens()
-				: pairedActor?.getBallastTokens();
-			if (!pairedTokens || pairedTokens.length == 0) return;
-
-			this.isTransferring = true;
-			for (let effect of thisEffects) {
-				if (effect.statuses.has("ballast")) continue;
-				let matchingEffect = pairedEffects.find(
-					(pairedEffect) => pairedEffect.name == effect.name
-				);
-				if (!matchingEffect) {
-					const statusKey = effect.statuses.values().next().value;
-					await pairedTokens[0].actor.toggleStatusEffect(statusKey);
-					const createdEffect =
-						pairedTokens[0].actor.appliedEffects.filter(
-							(appliedEffect) =>
-								appliedEffect.statuses.has(statusKey)
-						)[0];
-					setTimeout(async () => {
-						await quickCreateCounter(
-							createdEffect,
-							effect.getCounterValue()
-						);
-					}, 200);
-				} else if (
-					effect.getCounterValue() &&
-					effect.getCounterValue() != matchingEffect.getCounterValue()
-				) {
-					await quickCreateCounter(
-						matchingEffect,
-						effect.getCounterValue()
-					);
-				}
-			}
-
-			for (let effect of pairedEffects) {
-				if (effect.statuses.has("ballast")) continue;
-				let matchingEffect = thisEffects.find(
-					(thisEffect) => thisEffect.name == effect.name
-				);
-				if (!matchingEffect) {
-					const statusKey = effect.statuses.values().next().value;
-					await pairedTokens[0].actor.toggleStatusEffect(statusKey);
-				}
-			}
-			this.isTransferring = false;
+		const [source] = find(this);
+		//The same condition added to both tokens at once leaves a duplicate, removed when
+		//it next changes on the other one
+		const [target, ...duplicates] = find(paired);
+		const operation = {
+			parent: paired,
+			fathomlessgears: {copiedFrom: this.uuid}
+		};
+		const surplus = source ? duplicates : find(paired);
+		if (surplus.length > 0) {
+			await ActiveEffect.implementation.deleteDocuments(
+				surplus.map((effect) => effect.id),
+				{...operation}
+			);
+		}
+		if (!source) return;
+		if (!target) {
+			const data = source.toObject();
+			delete data._id;
+			await ActiveEffect.implementation.create(data, operation);
+			return;
+		}
+		const changes = {};
+		if (target.disabled != source.disabled) {
+			changes.disabled = source.disabled;
+		}
+		const counter = source.flags.statuscounter;
+		if (
+			counter &&
+			!foundry.utils.isEmpty(
+				foundry.utils.diffObject(
+					target.flags.statuscounter ?? {},
+					counter
+				)
+			)
+		) {
+			changes["flags.statuscounter"] = foundry.utils.deepClone(counter);
+		}
+		if (!foundry.utils.isEmpty(changes)) {
+			await target.update(changes, operation);
 		}
 	}
 
@@ -284,6 +353,8 @@ export class HLMActor extends Actor {
 							setTimeout(resolve, 500)
 						);
 						activeEffect = fromUuidSync(activeEffect.uuid);
+						//Removed while waiting
+						if (!activeEffect) continue;
 					}
 					if (
 						Array.from(
@@ -769,24 +840,6 @@ export class HLMActor extends Actor {
 			"prototypeToken.height": size,
 			"prototypeToken.width": size
 		});
-	}
-
-	firstOwner() {
-		const playerOwners = Object.entries(this.ownership)
-			.filter(
-				([id, level]) =>
-					!game.users.get(id)?.isGM &&
-					game.users.get(id)?.active &&
-					level === 3
-			)
-			.map(([id, _level]) => id);
-
-		if (playerOwners.length > 0) {
-			return game.users.get(playerOwners[0]);
-		}
-
-		/* if no online player owns this actor, fall back to first GM */
-		return game.users.activeGM;
 	}
 
 	getBallastTokens() {

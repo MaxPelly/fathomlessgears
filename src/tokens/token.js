@@ -26,9 +26,9 @@ export class HLMToken extends foundry.canvas.placeables.Token {
 	 * v12-core-derived reimplementation rather than delegating to `super._drawEffects()`
 	 * via a temporarily-shadowed actor effect getter: the shared Actor document is read
 	 * directly by other code that can run concurrently with an `await` inside this method
-	 * - notably `Actor#transferEffects` (src/actors/actor.js), which reads
-	 * `this.appliedEffects` on that same actor whenever an effect changes, which is
-	 * exactly when a redraw like this one is also triggered. Shadowing the real actor's
+	 * - notably `HLMActor#applyConditions` (src/actors/actor.js), which reads that same
+	 * actor's effects whenever one changes, which is exactly when a redraw like this one
+	 * is also triggered. Shadowing the real actor's
 	 * property (even temporarily, even restored in a `finally`) would let that unrelated
 	 * read observe this token's filtered subset instead of the actor's real effect list.
 	 * Only the effect-list source has changed from the pre-migration version of this

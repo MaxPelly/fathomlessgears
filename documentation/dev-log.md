@@ -4,10 +4,11 @@ Tracks implementation progress against `foundry-v13-v14-migration-plan.md`. Entr
 added as work lands, grouped by the plan's chunks (see plan §11 "Suggested implementation
 order").
 
-**Status (2.0.0-beta2):** released on 2026-12-31 with `token-action-hud-FG` 2.0.0-beta1. All the live
-tests pass on v13, except history items from a v12 world, which could not be tested, and the grid
-HUD pin key fix, which came after them. v14 has only run in a browser test page. The notes below are a record of each stage, so earlier ones describe
-what was true then.
+**Status (2.0.0-beta3):** not released yet. It adds the fixes in "Comparison with upstream" at the end,
+which have only run in a browser test page. `2.0.0-beta2` was released on 2026-12-31 with
+`token-action-hud-FG` 2.0.0-beta1. Its live tests pass on v13, except history items from a v12 world,
+which could not be tested. v14 has only run in the test page. The notes below are a record of each
+stage, so earlier ones describe what was true then.
 
 **Testing note** (from the start of the migration): this environment has no Foundry install.
 `npm`/`npx`/`node_modules`
@@ -1515,3 +1516,27 @@ newly created actors, not ones built on an alpha):
 **Older problems, cosmetic or never fixed**
 
 - The sidebar does not scroll in a short window (as in V1).
+
+## Comparison with upstream (2.0.0-beta3)
+
+Compared with `twelfthrootoftwo/fathomlessgears`, branches `v13-attempt-2` and `v13-compatibility`.
+Both problems below were already in the v12 code.
+
+- **Conditions on an unlinked fish and its ballast token.** `transferEffects` compared the two full
+  condition lists and dropped any change made while it was running, so quick changes were lost, and
+  conditions from before the pairing were removed from the fish. `transferEffect` now handles one
+  condition at a time, in order, and makes the other actor match. Copied changes carry
+  `fathomlessgears.copiedFrom`, so they are not sent back. The user who made the change does the
+  copying, or the active GM if that user cannot edit the other actor.
+- **Grid HUD on the left.** It sits beside the scene controls, as it already did with the sidebar.
+- Removing a condition while `applyConditions` waits for its counter no longer stops the pass.
+
+**Moving a world from this version to upstream's.** Upstream stores attribute modifiers as objects keyed
+by source; this version stores arrays. Running upstream's `migrateData` on actors saved by this version
+kept everything. Keep the array format, and keep sources unique within an attribute: upstream keeps only
+one modifier per source. Upstream's history model has no `obtainedAt` or `healed`, so it drops both when
+it loads a history item from any version. The other direction is not supported: this version would drop
+modifiers saved by upstream's.
+
+**Known limit:** two users changing the same condition's counter on opposite tokens at the same moment
+can leave them different until the next change.

@@ -1,27 +1,28 @@
 import {NUMBERED_CONDITIONS} from "./conditions.js";
 
 export class HLMActiveEffect extends ActiveEffect {
+	_onCreate(data, options, userId) {
+		super._onCreate(data, options, userId);
+		this.transferToPairedActor(options, userId);
+	}
+
+	_onUpdate(changed, options, userId) {
+		super._onUpdate(changed, options, userId);
+		this.transferToPairedActor(options, userId);
+	}
+
+	_onDelete(options, userId) {
+		super._onDelete(options, userId);
+		this.transferToPairedActor(options, userId);
+	}
+
 	/**
-	 * `Actor#transferEffects` (src/actors/actor.js) already gates its own body on
-	 * `game.user.id == this.firstOwner().id`, so it's safe (and necessary - that gate
-	 * doesn't correlate with which client made this particular edit) to call it
-	 * unconditionally here on every connected client; exactly one of them will pass the
-	 * inner check. `this.parent` can be null on v14 (effects can be world/compendium
-	 * documents with no actor parent), hence the optional chains.
+	 * Keep an unlinked fish and its ballast token in step. The parent can be an item, or
+	 * null on v14, where effects can be world or compendium documents.
 	 */
-	_onCreate(...args) {
-		super._onCreate(...args);
-		this.parent?.transferEffects?.();
-	}
-
-	_onDelete(...args) {
-		super._onDelete(...args);
-		this.parent?.transferEffects?.();
-	}
-
-	_onUpdate(...args) {
-		super._onUpdate(...args);
-		this.parent?.transferEffects?.();
+	transferToPairedActor(options, userId) {
+		const status = this.statuses.values().next().value;
+		this.parent?.transferEffect?.(status, options, userId);
 	}
 
 	hasCounterFlag() {

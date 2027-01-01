@@ -23,7 +23,7 @@
 
 	&.bottom-left {
 		bottom: 100px;
-		left: 0;
+		left: var(--controls-offset, 0);
 
 		& .lock-prompt-text {
 			text-align: right;
@@ -39,7 +39,7 @@
 	}
 	&.top-left {
 		top: 0;
-		left: 0;
+		left: var(--controls-offset, 0);
 
 		& .lock-prompt-text {
 			text-align: right;

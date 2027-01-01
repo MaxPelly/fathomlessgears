@@ -97,7 +97,15 @@ export class GridHoverHUD extends HLMApplication {
 
 	_onRender(context, options) {
 		super._onRender(context, options);
-		//Sit beside the sidebar whether it is expanded, collapsed or scaled
+		this.updateOffsets();
+		this.actor?.grid.activateListeners(this.element);
+	}
+
+	/**
+	 * Sit beside the sidebar and the scene controls, whatever their width or scale
+	 */
+	updateOffsets() {
+		if (!this.element) return;
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) {
 			const offset =
@@ -105,7 +113,11 @@ export class GridHoverHUD extends HLMApplication {
 				sidebar.getBoundingClientRect().left;
 			this.element.style.setProperty("--sidebar-offset", `${offset}px`);
 		}
-		this.actor?.grid.activateListeners(this.element);
+		const controls = document.getElementById("ui-left-column-1");
+		if (controls) {
+			const offset = controls.getBoundingClientRect().right;
+			this.element.style.setProperty("--controls-offset", `${offset}px`);
+		}
 	}
 
 	/**
@@ -224,6 +236,13 @@ export class GridHoverHUD extends HLMApplication {
 		Hooks.on("collapseSidebar", () =>
 			setTimeout(() => game.gridHover.refresh(), 300)
 		);
+
+		//The scene controls change width with the number of tools on show, which Foundry
+		//applies just after this hook
+		Hooks.on("renderSceneControls", () =>
+			setTimeout(() => game.gridHover.updateOffsets(), 0)
+		);
+		window.addEventListener("resize", () => game.gridHover.updateOffsets());
 
 		Hooks.on("updateActor", (...args) => refreshGrid(...args));
 		Hooks.on("updateActiveEffect", (condition) =>
