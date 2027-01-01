@@ -128,9 +128,9 @@ export class ItemsManager {
 			item.type == ITEM_TYPES.internal_npc ||
 			item.type == ITEM_TYPES.internal_pc
 		) {
-			this.onInternalRemove(uuid);
+			await this.onInternalRemove(uuid);
 		} else {
-			this._removeItem(uuid);
+			await this.queueChange(() => this._removeItem(uuid));
 		}
 	}
 
@@ -300,7 +300,7 @@ export class ItemsManager {
 				{actor: this.actor, uuid: uuid}
 			);
 		} else {
-			this._removeItem(uuid);
+			await this.queueChange(() => this._removeItem(uuid));
 		}
 	}
 
@@ -438,9 +438,8 @@ export class ItemsManager {
 		//Re-retrieve item in case delete has been called twice as a race condition
 		const itemCheck = this.actor.items.get(uuid);
 		if (itemCheck) {
-			setTimeout(async () => {
-				await item.delete();
-			}, 100);
+			//Awaited so that no queued change can still find the item
+			await item.delete();
 		}
 
 		if (isInternal) {
@@ -457,9 +456,7 @@ export class ItemsManager {
 			.concat(this.actor.itemTypes.development)
 			.concat(this.actor.itemTypes.deep_word)
 			.concat(this.actor.itemTypes.maneuver);
-		items.forEach((item) => {
-			this._removeItem(item._id);
-		});
+		await Promise.all(items.map((item) => this._removeItem(item._id)));
 	}
 
 	async applyDevelopment(development) {
@@ -815,8 +812,15 @@ export class ItemsManager {
 	}
 
 	async toggleInjuryHealed(id) {
+		return this.queueChange(() => this._toggleInjuryHealed(id));
+	}
+
+	async _toggleInjuryHealed(id) {
 		let item = this.actor.items.get(id);
-		if (item.system.healed) {
+		if (!item) return;
+		//Read before saving, as another user may change it in the meantime
+		const healed = item.system.healed;
+		if (healed) {
 			Object.keys(item.system.attributes).forEach((key) => {
 				if (
 					Utils.isAttribute(key) &&
@@ -831,9 +835,6 @@ export class ItemsManager {
 					this.actor.addAttributeModifier(key, modifier);
 				}
 			});
-			this.actor.update({
-				"system.attributes": this.actor.system.attributes
-			});
 		} else {
 			Object.keys(item.system.attributes).forEach((key) => {
 				if (
@@ -843,11 +844,11 @@ export class ItemsManager {
 					this.actor.removeAttributeModifier(key, id);
 				}
 			});
-			this.actor.update({
-				"system.attributes": this.actor.system.attributes
-			});
 		}
-		item.update({"system.healed": !item.system.healed});
+		await this.actor.update({
+			"system.attributes": this.actor.system.attributes
+		});
+		await item.update({"system.healed": !healed});
 	}
 
 	async clearConditions() {

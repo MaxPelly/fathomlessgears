@@ -228,3 +228,10 @@ The ideas for the first four fixes come from `twelfthrootoftwo`'s `v13-attempt-2
 - Fix a bug where the grid HUD covered the scene controls in the Top Left and Bottom Left positions
 - Fix a bug where the grid HUD's text ran past its bottom edge for a fish
 - Fix a bug where removing a condition just after adding it could leave totals without the other conditions
+
+## Version 2.0.0-beta4
+
+- Fix a bug where healing an injury while another item was still being added could leave its penalty on the totals
+- Fix a bug where clicking an injury's heal box twice quickly could ignore the second click or apply its penalty twice
+- Fix a bug where clicking an injury's heal box just after deleting it could leave its penalty on the totals for good
+- Deleting an item and importing a character wait for earlier changes to the same actor to finish

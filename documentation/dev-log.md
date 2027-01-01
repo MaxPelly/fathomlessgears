@@ -4,8 +4,8 @@ Tracks implementation progress against `foundry-v13-v14-migration-plan.md`. Entr
 added as work lands, grouped by the plan's chunks (see plan §11 "Suggested implementation
 order").
 
-**Status (2.0.0-beta3):** not released yet. It adds the fixes in "Comparison with upstream" at the end,
-which have only run in a browser test page. `2.0.0-beta2` was released on 2026-12-31 with
+**Status (2.0.0-beta4):** not released yet, and neither is beta3, which it includes. They add the fixes in
+"Comparison with upstream" and "Queued item changes" at the end, which have only run in a browser test page. `2.0.0-beta2` was released on 2026-12-31 with
 `token-action-hud-FG` 2.0.0-beta1. Its live tests pass on v13, except history items from a v12 world,
 which could not be tested. v14 has only run in the test page. The notes below are a record of each
 stage, so earlier ones describe what was true then.
@@ -1544,3 +1544,13 @@ here to modifier saving need changing to the keyed format before they can go the
 
 **Known limit:** two users changing the same condition's counter on opposite tokens at the same moment
 can leave them different until the next change.
+
+## Queued item changes (2.0.0-beta4)
+
+Healing an injury, deleting an item and importing a character did not use `queueChange`. Healing an injury
+while a dropped item was being created had its change discarded when the new item re-prepared the actor, so
+the drop then saved the penalty again. Two quick clicks on the heal box could lose the second click, or add
+the penalty twice. `_removeItem` deleted the item 100 ms after it returned, so an injury could be unhealed
+after its modifier was removed, and the penalty had no item left to remove it. All three now go through the
+queue, and the delete is awaited inside it. Code that already runs inside the queue must call
+`_removeItem` or `_toggleInjuryHealed` directly, because waiting on `queueChange` from there never ends.

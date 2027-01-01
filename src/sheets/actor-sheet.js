@@ -479,12 +479,14 @@ export class HLMActorSheet extends foundry.applications.api.HandlebarsApplicatio
 		this.loading = true;
 		this.render();
 		const preparedData = JSON.parse(fileData);
-		populateActorFromGearwright(
-			this.actor,
-			preparedData,
-			options?.importNameFlag,
-			options?.refillFlag
-		).then(() => {
+		const importActor = () =>
+			populateActorFromGearwright(
+				this.actor,
+				preparedData,
+				options?.importNameFlag,
+				options?.refillFlag
+			);
+		this.actor.itemsManager.queueChange(importActor).then(() => {
 			this.loading = false;
 			//Small delay to allow for the sheet to load post updates
 			setTimeout(() => {
