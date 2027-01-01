@@ -1534,9 +1534,13 @@ Both problems below were already in the v12 code.
 **Moving a world from this version to upstream's.** Upstream stores attribute modifiers as objects keyed
 by source; this version stores arrays. Running upstream's `migrateData` on actors saved by this version
 kept everything. Keep the array format, and keep sources unique within an attribute: upstream keeps only
-one modifier per source. Upstream's history model has no `obtainedAt` or `healed`, so it drops both when
-it loads a history item from any version. The other direction is not supported: this version would drop
-modifiers saved by upstream's.
+one modifier per source. Upstream registers its history model as `history`, but the item type is
+`history_event`, so the model is never used and `obtainedAt` and `healed` are kept. The other direction is
+not supported: this version would drop modifiers saved by upstream's.
+
+**Offering the work upstream.** The `upstream/v13-1-saving` to `upstream/v13-9-docs` branches hold this work
+rebuilt on `v13-attempt-2`, using upstream's keyed modifiers. They replace `upstream/v13-v14`. Fixes made
+here to modifier saving need changing to the keyed format before they can go there.
 
 **Known limit:** two users changing the same condition's counter on opposite tokens at the same moment
 can leave them different until the next change.
